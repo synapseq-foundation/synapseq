@@ -5,11 +5,14 @@
 package external
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	synapseq "github.com/synapseq-foundation/synapseq/v4/core"
 )
@@ -40,8 +43,13 @@ func NewFFmpegUnsafe(path string) *FFmpeg {
 	return &FFmpeg{baseUtility: baseUtility{path: path}}
 }
 
-// Convert encodes streaming PCM into the output format inferred from the file extension.
-func (fm *FFmpeg) Convert(loadedCtx *synapseq.LoadedContext, outputFile string) error {
+// Convert encodes streaming PCM into the output format inferred from the file
+// extension. The context controls the external process and cancels conversion
+// when done. The destination is replaced only after a successful conversion.
+func (fm *FFmpeg) Convert(ctx context.Context, loadedCtx *synapseq.LoadedContext, outputFile string) error {
+	if ctx == nil {
+		return fmt.Errorf("conversion context cannot be nil")
+	}
 	if loadedCtx == nil {
 		return fmt.Errorf("loaded context cannot be nil")
 	}
@@ -55,20 +63,94 @@ func (fm *FFmpeg) Convert(loadedCtx *synapseq.LoadedContext, outputFile string) 
 		return err
 	}
 
-	// Remove existing output file if it exists
-	if _, err := os.Stat(outputFile); err == nil {
-		if err := os.Remove(outputFile); err != nil {
-			return fmt.Errorf("failed to remove existing output file: %v", err)
-		}
-	}
-
-	args := buildConvertArgs(loadedCtx.SampleRate(), outputFile, format)
-
-	ffmpeg := fm.Command(args...)
-	if err := startPipeCmd(ffmpeg, loadedCtx); err != nil {
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 
+	temporaryFile, err := createTemporaryOutput(outputFile)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(temporaryFile)
+
+	args := buildConvertArgs(loadedCtx.SampleRate(), temporaryFile, format)
+	ffmpeg := fm.commandContext(ctx, args...)
+	if err := startPipeCmd(ctx, ffmpeg, loadedCtx); err != nil {
+		return err
+	}
+
+	if err := replaceOutputFile(temporaryFile, outputFile); err != nil {
+		return fmt.Errorf("failed to publish converted MP3: %w", err)
+	}
+	return nil
+}
+
+func createTemporaryOutput(outputFile string) (string, error) {
+	directory := filepath.Dir(outputFile)
+	baseName := strings.TrimSuffix(filepath.Base(outputFile), filepath.Ext(outputFile))
+	temporary, err := os.CreateTemp(directory, "."+baseName+"-*.mp3")
+	if err != nil {
+		return "", fmt.Errorf("failed to create temporary MP3 output: %w", err)
+	}
+	path := temporary.Name()
+	if err := temporary.Close(); err != nil {
+		os.Remove(path)
+		return "", fmt.Errorf("failed to close temporary MP3 output: %w", err)
+	}
+	if err := os.Remove(path); err != nil {
+		return "", fmt.Errorf("failed to prepare temporary MP3 output: %w", err)
+	}
+	return path, nil
+}
+
+var outputCommitMu sync.Mutex
+
+func replaceOutputFile(temporaryFile, outputFile string) error {
+	outputCommitMu.Lock()
+	defer outputCommitMu.Unlock()
+
+	if err := os.Rename(temporaryFile, outputFile); err == nil {
+		return nil
+	} else {
+		info, statErr := os.Lstat(outputFile)
+		if statErr != nil {
+			return err
+		}
+		if info.IsDir() {
+			return fmt.Errorf("destination %q is a directory: %w", outputFile, err)
+		}
+	}
+
+	backup, err := os.CreateTemp(filepath.Dir(outputFile), ".synapseq-output-backup-*")
+	if err != nil {
+		return fmt.Errorf("could not prepare destination backup: %w", err)
+	}
+	backupPath := backup.Name()
+	if err := backup.Close(); err != nil {
+		os.Remove(backupPath)
+		return fmt.Errorf("could not close destination backup: %w", err)
+	}
+	if err := os.Remove(backupPath); err != nil {
+		return fmt.Errorf("could not prepare destination backup: %w", err)
+	}
+
+	if err := os.Rename(outputFile, backupPath); err != nil {
+		return fmt.Errorf("could not move existing destination to backup: %w", err)
+	}
+	if err := os.Rename(temporaryFile, outputFile); err != nil {
+		restoreErr := os.Rename(backupPath, outputFile)
+		if restoreErr != nil {
+			return errors.Join(
+				fmt.Errorf("could not publish converted MP3: %w", err),
+				fmt.Errorf("could not restore previous destination from %q: %w", backupPath, restoreErr),
+			)
+		}
+		return fmt.Errorf("could not publish converted MP3: %w", err)
+	}
+
+	if err := os.Remove(backupPath); err != nil {
+		return fmt.Errorf("MP3 was published but previous destination backup %q could not be removed: %w", backupPath, err)
+	}
 	return nil
 }
 
@@ -88,6 +170,7 @@ func outputFormatFromFileName(outputFile string) (string, error) {
 
 func buildConvertArgs(sampleRate int, outputFile, format string) []string {
 	args := []string{
+		"-n",
 		"-hide_banner",
 		"-loglevel", "error",
 		"-f", "s16le",

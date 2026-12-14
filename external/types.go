@@ -4,7 +4,10 @@
 
 package external
 
-import "os/exec"
+import (
+	"context"
+	"os/exec"
+)
 
 // baseUtility represents a base external utility
 type baseUtility struct{ path string }
@@ -17,4 +20,10 @@ func (bu *baseUtility) Path() string {
 // Command creates an exec.Cmd for the utility with given arguments
 func (bu *baseUtility) Command(args ...string) *exec.Cmd {
 	return exec.Command(bu.path, args...)
+}
+
+// commandContext creates an exec.Cmd for the utility with the given context
+// and arguments.
+func (bu *baseUtility) commandContext(ctx context.Context, args ...string) *exec.Cmd {
+	return exec.CommandContext(ctx, bu.path, args...)
 }

@@ -379,8 +379,8 @@ Remote should not fork the rendering architecture.
 
 The `external` package is a small adapter layer for ffplay and ffmpeg.
 
-- `FFplay.Play()` pipes raw PCM from a loaded sequence into ffplay.
-- `FFmpeg.Convert()` pipes raw PCM into ffmpeg and infers the output format from the output file extension.
+- `FFplay.Play(ctx, loaded)` pipes raw PCM from a loaded sequence into ffplay and stops the process when `ctx` is canceled.
+- `FFmpeg.Convert(ctx, loaded, path)` pipes raw PCM into ffmpeg, infers the format from the output extension, and publishes the destination only after successful encoding.
 
 This package should remain thin. It wraps process invocation and streaming, not core rendering policy.
 

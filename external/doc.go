@@ -31,6 +31,7 @@ ffplay using streaming PCM audio.
 	package main
 
 	import (
+	    "context"
 	    "log"
 
 	    synapseq "github.com/synapseq-foundation/synapseq/v4/core"
@@ -38,9 +39,9 @@ ffplay using streaming PCM audio.
 	)
 
 	func main() {
-	    ctx := synapseq.NewAppContext()
+	    appCtx := synapseq.NewAppContext()
 
-	    loaded, err := ctx.LoadFile("input.spsq")
+	    loaded, err := appCtx.LoadFile("input.spsq")
 	    if err != nil {
 	        log.Fatal(err)
 	    }
@@ -50,7 +51,7 @@ ffplay using streaming PCM audio.
 	        log.Fatal(err)
 	    }
 
-	    if err := player.Play(loaded); err != nil {
+	    if err := player.Play(context.Background(), loaded); err != nil {
 	        log.Fatal(err)
 	    }
 	}
@@ -63,6 +64,7 @@ using constant bit rate (CBR) at 320 kbps.
 	package main
 
 	import (
+	    "context"
 	    "log"
 
 	    synapseq "github.com/synapseq-foundation/synapseq/v4/core"
@@ -70,9 +72,9 @@ using constant bit rate (CBR) at 320 kbps.
 	)
 
 	func main() {
-	    ctx := synapseq.NewAppContext()
+	    appCtx := synapseq.NewAppContext()
 
-	    loaded, err := ctx.LoadFile("input.spsq")
+	    loaded, err := appCtx.LoadFile("input.spsq")
 	    if err != nil {
 	        log.Fatal(err)
 	    }
@@ -82,7 +84,7 @@ using constant bit rate (CBR) at 320 kbps.
 	        log.Fatal(err)
 	    }
 
-	    if err := encoder.Convert(loaded, "output.mp3"); err != nil {
+	    if err := encoder.Convert(context.Background(), loaded, "output.mp3"); err != nil {
 	        log.Fatal(err)
 	    }
 	}
@@ -98,12 +100,20 @@ The Convert method currently supports:
 If an external tool does not exist or is not executable, constructors
 (NewFFPlay, NewFFmpeg) return an error. If the tool exits with a non-zero
 status code, the returned error includes stream/process failure details.
+Play and Convert require a context. Canceling it stops the external process;
+Convert publishes the destination only after successful encoding, preserving
+an existing file on cancellation or failure.
+
+Pass a caller-owned context to Play or Convert. When its deadline expires or it
+is canceled, the method stops the external process and returns an error that
+matches context.DeadlineExceeded or context.Canceled through errors.Is.
 
 # Platform Notes
 
   - On Linux/macOS, executable permission bits are checked.
   - On Windows, lookups rely on PATH and associated .exe resolution.
-  - Streaming uses stdin pipes and does not rely on temporary files.
+  - PCM is streamed through stdin pipes. MP3 conversion uses a temporary output
+    file and publishes it only after successful completion.
 
 # More Information
 

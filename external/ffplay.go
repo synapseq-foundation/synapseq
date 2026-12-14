@@ -5,6 +5,7 @@
 package external
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 
@@ -37,15 +38,19 @@ func NewFFPlayUnsafe(path string) *FFplay {
 	return &FFplay{baseUtility: baseUtility{path: path}}
 }
 
-// Play invokes ffplay to play from streaming audio input.
-func (fp *FFplay) Play(loadedCtx *synapseq.LoadedContext) error {
+// Play invokes ffplay to play from streaming audio input. The context controls
+// the external process and cancels playback when done.
+func (fp *FFplay) Play(ctx context.Context, loadedCtx *synapseq.LoadedContext) error {
+	if ctx == nil {
+		return fmt.Errorf("play context cannot be nil")
+	}
 	if loadedCtx == nil {
 		return fmt.Errorf("loaded context cannot be nil")
 	}
 
-	ffplay := fp.Command(buildPlayArgs(loadedCtx.SampleRate())...)
+	ffplay := fp.commandContext(ctx, buildPlayArgs(loadedCtx.SampleRate())...)
 
-	if err := startPipeCmd(ffplay, loadedCtx); err != nil {
+	if err := startPipeCmd(ctx, ffplay, loadedCtx); err != nil {
 		return err
 	}
 
