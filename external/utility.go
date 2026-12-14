@@ -5,6 +5,7 @@
 package external
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -54,7 +55,20 @@ func utilityPath(utilPath string) (string, error) {
 }
 
 // startPipeCmd starts the given command and pipes loadedCtx streaming audio to its stdin.
-func startPipeCmd(cmd *exec.Cmd, loadedCtx *synapseq.LoadedContext) error {
+func startPipeCmd(ctx context.Context, cmd *exec.Cmd, loadedCtx *synapseq.LoadedContext) error {
+	if ctx == nil {
+		return fmt.Errorf("external command context cannot be nil")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if cmd == nil {
+		return fmt.Errorf("external command cannot be nil")
+	}
+	if loadedCtx == nil {
+		return fmt.Errorf("loaded context cannot be nil")
+	}
+
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return diag.Wrap(diag.KindIO, fmt.Sprintf("failed to prepare stdin pipe for %s", utilityDisplayName(cmd)), err)
@@ -65,6 +79,9 @@ func startPipeCmd(cmd *exec.Cmd, loadedCtx *synapseq.LoadedContext) error {
 
 	if err := cmd.Start(); err != nil {
 		stdin.Close()
+		if ctx.Err() != nil {
+			return diag.Wrap(diag.KindIO, fmt.Sprintf("failed to start %s", utilityDisplayName(cmd)), ctx.Err())
+		}
 		return diag.Wrap(diag.KindIO, fmt.Sprintf("failed to start %s", utilityDisplayName(cmd)), err).WithHint("confirm that the external utility exists and can be executed in this environment")
 	}
 
@@ -73,6 +90,10 @@ func startPipeCmd(cmd *exec.Cmd, loadedCtx *synapseq.LoadedContext) error {
 	stdin.Close()
 
 	waitErr := cmd.Wait()
+
+	if ctx.Err() != nil {
+		return diag.Wrap(diag.KindIO, fmt.Sprintf("%s was canceled", utilityDisplayName(cmd)), ctx.Err())
+	}
 
 	if streamErr != nil {
 		return diag.Wrap(diag.KindIO, fmt.Sprintf("failed while streaming audio to %s", utilityDisplayName(cmd)), streamErr)

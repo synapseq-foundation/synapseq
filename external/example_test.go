@@ -5,6 +5,7 @@
 package external_test
 
 import (
+	"context"
 	"fmt"
 
 	synapseq "github.com/synapseq-foundation/synapseq/v4/core"
@@ -26,11 +27,13 @@ func ExampleNewFFPlay() {
 
 func ExampleFFplay_Play() {
 	// Create SynapSeq application context
-	ctx := synapseq.NewAppContext()
+	appCtx := synapseq.NewAppContext()
+	_ = appCtx
+	ctx := context.Background()
 	_ = ctx
 
 	// Load sequence (required before playback)
-	// loaded, err := ctx.LoadFile("input.spsq")
+	// loaded, err := appCtx.LoadFile("input.spsq")
 	// if err != nil {
 	// 	log.Fatal(err)
 	// }
@@ -42,7 +45,7 @@ func ExampleFFplay_Play() {
 	// }
 
 	// Play audio (real-time)
-	// _ = player.Play(loaded)
+	// _ = player.Play(ctx, loaded)
 
 	fmt.Printf("Playback executed successfully for input: %s\n", "input.spsq")
 	// Output:
@@ -64,11 +67,13 @@ func ExampleNewFFmpeg() {
 
 func ExampleFFmpeg_Convert() {
 	// Create SynapSeq application context
-	ctx := synapseq.NewAppContext()
+	appCtx := synapseq.NewAppContext()
+	_ = appCtx
+	ctx := context.Background()
 	_ = ctx
 
 	// Load sequence (required before encoding)
-	// loaded, err := ctx.LoadFile("input.spsq")
+	// loaded, err := appCtx.LoadFile("input.spsq")
 	// if err != nil {
 	// 	log.Fatal(err)
 	// }
@@ -80,7 +85,7 @@ func ExampleFFmpeg_Convert() {
 	// }
 
 	// Encode MP3 at 320 kbps CBR
-	// _ = encoder.Convert(loaded, "output.mp3")
+	// _ = encoder.Convert(ctx, loaded, "output.mp3")
 
 	fmt.Printf("MP3 encoding executed successfully for output: %s\n", "output.mp3")
 	// Output:
