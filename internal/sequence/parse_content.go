@@ -5,6 +5,8 @@
 package sequence
 
 import (
+	"fmt"
+
 	"github.com/synapseq-foundation/synapseq/v4/internal/diag"
 	"github.com/synapseq-foundation/synapseq/v4/internal/parser"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
@@ -12,6 +14,9 @@ import (
 
 // parseSequenceContent parses the raw content of a sequence file and returns a Sequence struct
 func parseSequenceContent(rawContent []byte, sourceFile string, baseRef string) (*t.Sequence, error) {
+	if err := validateTextContentSize(rawContent); err != nil {
+		return nil, err
+	}
 	builder := newSequenceBuilder(rawContent, sourceFile)
 
 	if err := parseIntoBuilder(NewSequenceFile(rawContent), builder, baseRef); err != nil {
@@ -23,6 +28,9 @@ func parseSequenceContent(rawContent []byte, sourceFile string, baseRef string) 
 
 // parseExtendsContent parses the raw content of an extended sequence file and returns an Extends struct
 func parseExtendsContent(rawContent []byte, sourceFile string, baseRef string) (*t.Extends, error) {
+	if err := validateTextContentSize(rawContent); err != nil {
+		return nil, err
+	}
 	builder := newExtendsBuilder(sourceFile)
 
 	if err := parseIntoBuilder(NewSequenceFile(rawContent), builder, baseRef); err != nil {
@@ -30,6 +38,13 @@ func parseExtendsContent(rawContent []byte, sourceFile string, baseRef string) (
 	}
 
 	return builder.buildExtends()
+}
+
+func validateTextContentSize(rawContent []byte) error {
+	if len(rawContent) <= t.MaxTextFileSize {
+		return nil
+	}
+	return diag.Validation(fmt.Sprintf("text content exceeds the 1 MiB size limit (%d bytes)", t.MaxTextFileSize))
 }
 
 func parseIntoBuilder(file *SequenceFile, builder *sequenceBuilder, baseRef string) error {
@@ -92,7 +107,7 @@ func parseIntoBuilder(file *SequenceFile, builder *sequenceBuilder, baseRef stri
 		return builder.handleUnexpectedLine(lineNumber, lineText, ctx.Line.Tokens[0])
 	}
 
-	return nil
+	return file.Err()
 }
 
 func lineDiagnostic(sourceFile string, lineNumber int, lineText string, message string) error {

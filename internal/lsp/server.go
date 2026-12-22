@@ -17,6 +17,7 @@ import (
 	"github.com/synapseq-foundation/synapseq/v4/internal/diag"
 	"github.com/synapseq-foundation/synapseq/v4/internal/parser"
 	"github.com/synapseq-foundation/synapseq/v4/internal/sequence"
+	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
 	"go.lsp.dev/uri"
@@ -195,6 +196,9 @@ func (s *server) publishDiagnostics(ctx context.Context, doc document) error {
 }
 
 func validateDocument(doc document) []protocol.Diagnostic {
+	if len(doc.text) > t.MaxTextFileSize {
+		return diagnosticsFromError(diag.Validation(fmt.Sprintf("text content exceeds the 1 MiB size limit (%d bytes)", t.MaxTextFileSize)), doc.text)
+	}
 	if doc.uri.IsFile() && !hasRemoteExtends(doc.text) {
 		path := doc.uri.Path()
 		_, err := sequence.LoadTextSequence([]byte(doc.text), path, filepath.Dir(path))

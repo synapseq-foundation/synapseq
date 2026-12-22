@@ -20,8 +20,10 @@ func (b *Builder) NewPreset(name string) *Preset {
 		return &Preset{builder: b, name: name, index: index}
 	}
 
+	index := len(b.presets)
 	b.presets = append(b.presets, presetEntry{name: name, tracks: []t.Track{}})
-	return &Preset{builder: b, name: name, index: len(b.presets) - 1}
+	b.presetNames[name] = index
+	return &Preset{builder: b, name: name, index: index}
 }
 
 // Tone adds a pure tone track.
@@ -263,13 +265,17 @@ func (p *Preset) valid() bool {
 
 // presetIndex returns the index of the given preset name, or -1 if not found.
 func (b *Builder) presetIndex(name string) int {
-	for i, preset := range b.presets {
-		if preset.name == name {
-			return i
+	if b.presetNames == nil {
+		b.presetNames = make(map[string]int, len(b.presets))
+		for index, preset := range b.presets {
+			b.presetNames[preset.name] = index
 		}
 	}
-
-	return -1
+	index, ok := b.presetNames[name]
+	if !ok || index < 0 || index >= len(b.presets) || b.presets[index].name != name {
+		return -1
+	}
+	return index
 }
 
 // Standard selects the original envelope on the last isochronic track.

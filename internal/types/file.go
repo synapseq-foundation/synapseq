@@ -5,8 +5,8 @@
 package types
 
 const (
-	// MaxTextFileSize is the maximum allowed size for text files (32KB)
-	MaxTextFileSize = 32 * 1024
+	// MaxTextFileSize is the per-file text limit and aggregate sequence/import limit (1 MiB).
+	MaxTextFileSize = 1024 * 1024
 	// MaxAmbianceFileSize is the maximum allowed size for ambiance audio files (20MB)
 	MaxAmbianceFileSize = 20 * 1024 * 1024
 	// MaxMusicFileSize is the maximum allowed size for music audio files (80MB)

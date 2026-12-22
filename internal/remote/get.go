@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/synapseq-foundation/synapseq/v4/internal/resource"
 	"github.com/synapseq-foundation/synapseq/v4/internal/sequence"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 )
@@ -66,7 +67,7 @@ func prepareEntryDownload(cache *remoteCache, entry *t.RemoteEntry) (entryCache,
 }
 
 func downloadEntrySequence(remoteCache *remoteCache, cache entryCache, entry *t.RemoteEntry) error {
-	data, _, err := downloadURL(remoteCache.source.sequenceURL(entry.Sequence))
+	data, _, err := downloadURLWithLimit(remoteCache.source.sequenceURL(entry.Sequence), int64(t.MaxTextFileSize))
 	if err != nil {
 		return fmt.Errorf("error downloading sequence %s: %v", entry.ID, err)
 	}
@@ -81,7 +82,7 @@ func downloadEntrySequence(remoteCache *remoteCache, cache entryCache, entry *t.
 }
 
 func validateCachedSequence(cache entryCache) error {
-	data, err := os.ReadFile(cache.sequencePath())
+	data, err := resource.GetTextFileWithLimit(cache.sequencePath(), int64(t.MaxTextFileSize))
 	if err != nil {
 		return err
 	}

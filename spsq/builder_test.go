@@ -5,6 +5,7 @@
 package spsq
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -81,6 +82,74 @@ func TestBuilderLoadPreservesOrder(t *testing.T) {
 
 	if content != expected {
 		t.Fatalf("unexpected content:\n%s", content)
+	}
+}
+
+func TestBuilderLoadSupportsMoreThan32PresetsInOrder(t *testing.T) {
+	builder, err := New(synapseq.NewAppContext())
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	presets := make([]*Preset, 64)
+	for index := range presets {
+		presets[index] = builder.NewPreset(fmt.Sprintf("preset-%02d", index))
+		presets[index].Tone(220).Amplitude(10)
+	}
+
+	loaded, err := builder.PresetAt(0, presets[0]).PresetAt(time.Second, presets[len(presets)-1]).Load()
+	if err != nil {
+		t.Fatalf("Load error with %d presets: %v", len(presets), err)
+	}
+	content := string(loaded.RawContent())
+	first := strings.Index(content, "preset-00\n")
+	last := strings.Index(content, "preset-63\n")
+	if first < 0 || last <= first {
+		t.Fatalf("preset order not preserved: first index=%d, last index=%d", first, last)
+	}
+}
+
+func TestBuilderNewPresetPreservesExactCaseAndResetBehavior(t *testing.T) {
+	builder, err := New(synapseq.NewAppContext())
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	focus := builder.NewPreset("focus")
+	focus.Tone(220).Amplitude(10)
+	upperFocus := builder.NewPreset("Focus")
+	upperFocus.Pink(10).Amplitude(20)
+	resetFocus := builder.NewPreset("focus")
+	resetFocus.Pink(20).Amplitude(30)
+
+	content := builder.PresetAt(0, upperFocus).PresetAt(time.Second, resetFocus).content()
+	if strings.Count(content, "focus\n") != 1 || strings.Count(content, "Focus\n") != 1 {
+		t.Fatalf("expected separate exact-case presets with one reset definition each:\n%s", content)
+	}
+	if strings.Index(content, "focus\n") > strings.Index(content, "Focus\n") {
+		t.Fatalf("same-name reset moved focus out of its original position:\n%s", content)
+	}
+	if strings.Contains(content, "tone 220.00") || !strings.Contains(content, "noise pink smooth 20.00") {
+		t.Fatalf("same-name NewPreset did not reset the prior tracks:\n%s", content)
+	}
+}
+
+func TestBuilderLoadRejectsGeneratedContentOver1MiB(t *testing.T) {
+	builder, err := New(synapseq.NewAppContext())
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+	var first, last *Preset
+	for index := range 18_000 {
+		preset := builder.NewPreset(fmt.Sprintf("preset-%05d", index))
+		preset.Tone(220).Amplitude(10)
+		if index == 0 {
+			first = preset
+		}
+		last = preset
+	}
+	if _, err := builder.PresetAt(0, first).PresetAt(time.Second, last).Load(); err == nil || !strings.Contains(err.Error(), "1 MiB size limit") {
+		t.Fatalf("Load error = %v, want generated 1 MiB size limit error", err)
 	}
 }
 

@@ -15,6 +15,10 @@ import (
 var remoteHTTPGet = http.Get
 
 func downloadURL(url string) ([]byte, *http.Response, error) {
+	return downloadURLWithLimit(url, 0)
+}
+
+func downloadURLWithLimit(url string, maxBytes int64) ([]byte, *http.Response, error) {
 	response, err := remoteHTTPGet(url)
 	if err != nil {
 		return nil, nil, err
@@ -25,9 +29,16 @@ func downloadURL(url string) ([]byte, *http.Response, error) {
 		return nil, response, err
 	}
 
-	data, err := io.ReadAll(response.Body)
+	reader := io.Reader(response.Body)
+	if maxBytes > 0 {
+		reader = io.LimitReader(response.Body, maxBytes+1)
+	}
+	data, err := io.ReadAll(reader)
 	if err != nil {
 		return nil, response, err
+	}
+	if maxBytes > 0 && int64(len(data)) > maxBytes {
+		return nil, response, fmt.Errorf("remote response exceeds maximum size of %d bytes", maxBytes)
 	}
 
 	return data, response, nil

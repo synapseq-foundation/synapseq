@@ -6,47 +6,46 @@ package sequence
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/synapseq-foundation/synapseq/v4/internal/parser"
-	p "github.com/synapseq-foundation/synapseq/v4/internal/preset"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 )
 
-func buildPresetFromDeclaration(sourceFile string, lineNumber int, lineText string, decl *parser.ParsedPresetDeclaration, presets []t.Preset) (*t.Preset, error) {
-	if err := validatePresetNotDuplicate(sourceFile, lineNumber, lineText, strings.ToLower(decl.Name), presets); err != nil {
+func (b *sequenceBuilder) buildPreset(lineNumber int, lineText string, decl *parser.ParsedPresetDeclaration) (*t.Preset, error) {
+	if err := validatePresetNotDuplicate(b.sourceFile, lineNumber, lineText, decl.Name, b.presetNames); err != nil {
 		return nil, err
 	}
 
 	var fromPreset *t.Preset
 	if decl.FromName != "" {
-		fromPreset = p.FindPreset(decl.FromName, presets)
-		if fromPreset == nil {
-			return nil, lineDiagnostic(sourceFile, lineNumber, lineText, fmt.Sprintf("unknown preset to inherit from: %q", decl.FromName))
+		var ok bool
+		fromPreset, ok = b.presetNames.find(b.presets, decl.FromName)
+		if !ok {
+			return nil, lineDiagnostic(b.sourceFile, lineNumber, lineText, fmt.Sprintf("unknown preset to inherit from: %q", decl.FromName))
 		}
 		if !fromPreset.IsTemplate {
-			return nil, lineDiagnostic(sourceFile, lineNumber, lineText, fmt.Sprintf("can only inherit from a template preset, but %q is not a template", decl.FromName))
+			return nil, lineDiagnostic(b.sourceFile, lineNumber, lineText, fmt.Sprintf("can only inherit from a template preset, but %q is not a template", decl.FromName))
 		}
 	}
 
 	preset, err := t.NewPreset(decl.Name, decl.IsTemplate, fromPreset)
 	if err != nil {
-		return nil, lineDiagnostic(sourceFile, lineNumber, lineText, err.Error())
+		return nil, lineDiagnostic(b.sourceFile, lineNumber, lineText, err.Error())
 	}
 
 	return preset, nil
 }
 
-func buildPeriodFromDeclaration(sourceFile string, lineNumber int, lineText string, decl *parser.ParsedTimelineDeclaration, presets []t.Preset, transitions []t.TransitionDefinition) (*t.Period, error) {
-	selectedPreset := p.FindPreset(strings.ToLower(decl.PresetName), presets)
-	if selectedPreset == nil {
-		return nil, lineDiagnostic(sourceFile, lineNumber, lineText, fmt.Sprintf("preset %q not found", decl.PresetName))
+func (b *sequenceBuilder) buildPeriod(lineNumber int, lineText string, decl *parser.ParsedTimelineDeclaration) (*t.Period, error) {
+	selectedPreset, ok := b.presetNames.find(b.presets, decl.PresetName)
+	if !ok {
+		return nil, lineDiagnostic(b.sourceFile, lineNumber, lineText, fmt.Sprintf("preset %q not found", decl.PresetName))
 	}
 	if selectedPreset.IsTemplate {
-		return nil, lineDiagnostic(sourceFile, lineNumber, lineText, fmt.Sprintf("cannot use template preset %q in timeline", selectedPreset.String()))
+		return nil, lineDiagnostic(b.sourceFile, lineNumber, lineText, fmt.Sprintf("cannot use template preset %q in timeline", selectedPreset.String()))
 	}
-	if err := validateTransitionReference(decl.TransitionName, transitions); err != nil {
-		return nil, lineDiagnostic(sourceFile, lineNumber, lineText, err.Error())
+	if err := validateTransitionReference(decl.TransitionName, b.rawOptions.Transitions); err != nil {
+		return nil, lineDiagnostic(b.sourceFile, lineNumber, lineText, err.Error())
 	}
 
 	return &t.Period{

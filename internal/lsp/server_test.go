@@ -5,6 +5,7 @@
 package lsp
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -34,6 +35,16 @@ func TestValidateDocumentUsesSyntaxOnlyForUntitledBuffer(t *testing.T) {
 	})
 	if len(diagnostics) != 0 {
 		t.Fatalf("diagnostics = %v, want no filesystem diagnostics", diagnostics)
+	}
+}
+
+func TestValidateDocumentRejectsOversizedText(t *testing.T) {
+	diagnostics := validateDocument(document{
+		uri:  uri.MustParse("untitled:oversized.spsq"),
+		text: strings.Repeat(" ", types.MaxTextFileSize+1),
+	})
+	if len(diagnostics) != 1 || !strings.Contains(fmt.Sprint(diagnostics[0].Message), "1 MiB size limit") {
+		t.Fatalf("diagnostics = %v, want one 1 MiB size diagnostic", diagnostics)
 	}
 }
 

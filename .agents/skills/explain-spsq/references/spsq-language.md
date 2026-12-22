@@ -22,6 +22,8 @@ An `.spsq` file is a text score for an evolving audio session:
 
 Normal content appears in that order. Comments and blank lines may appear anywhere. An `.spsc` file is a reusable preset collection: it accepts options and presets but cannot contain a timeline or another `@extends`.
 
+Preset names are unique without regard to letter case across the loaded sequence and its `.spsc` imports. There is no fixed preset-count limit. The sequence and all unique imports share a 1 MiB text-size limit.
+
 ## Lines, tokens, and comments
 
 SPSQ is line-oriented and tokenized by whitespace. It has no quoted-string syntax, so names and local paths cannot contain spaces.
@@ -93,7 +95,7 @@ Inherited presets cannot add new tracks. An unsigned numeric override replaces t
 
 Explain both the written override and the effective result. Track order matters because corresponding channels interpolate when consecutive presets have compatible sources and effects. Incompatible channels crossfade at their boundary.
 
-Normal presets must contain tracks, directly or through inheritance. Preset names are unique. Up to 31 user presets coexist with built-in `silence`, and a direct preset has at most 16 track slots. Current override indexes accept `1` through `15`.
+Normal presets must contain tracks, directly or through inheritance. Preset names are unique without regard to letter case across the sequence and its `.spsc` imports. There is no fixed preset-count limit, and each direct preset has at most 16 track slots. Current override indexes accept `1` through `15`.
 
 ## Tracks and perceptual meaning
 
