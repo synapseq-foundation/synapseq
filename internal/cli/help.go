@@ -42,10 +42,17 @@ func Help(showSupportMessage bool) {
 		writeOptionsSection(writer, "Windows-specific options:", windowsHelpOptions())
 	}
 
+	writeToneFlowBanner(writer)
+
 	if showSupportMessage {
 		fmt.Fprintf(writer, "%s %s\n", Accent("♥"), Muted("If SynapSeq is useful to you, consider supporting its development:"))
 		fmt.Fprintf(writer, "  %s\n", Command("https://github.com/sponsors/ruanklein"))
 	}
+}
+
+func writeToneFlowBanner(writer io.Writer) {
+	fmt.Fprintf(writer, "%s %s\n", Accent("Tone Flow"), Muted("— design brainwave sessions visually"))
+	fmt.Fprintf(writer, "  %s\n\n", Command("https://tone-flow.app"))
 }
 
 // ShowVersion prints the version information

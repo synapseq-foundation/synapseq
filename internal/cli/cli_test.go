@@ -534,6 +534,7 @@ func TestHelpIncludesQuickStart(ts *testing.T) {
 		"-sync",
 		"-list",
 		"-get NAME [OUTPUT]",
+		"Tone Flow — design brainwave sessions visually\n  https://tone-flow.app",
 		"♥ If SynapSeq is useful to you, consider supporting its development:\n  https://github.com/sponsors/ruanklein",
 	}
 
@@ -593,6 +594,9 @@ func TestHelpNoColorOmitsANSI(ts *testing.T) {
 	}
 	if !strings.Contains(string(output), "-no-color") {
 		ts.Fatalf("expected help to mention -no-color, got:\n%s", string(output))
+	}
+	if !strings.Contains(string(output), "Tone Flow — design brainwave sessions visually\n  https://tone-flow.app") {
+		ts.Fatalf("expected Tone Flow banner without ANSI escapes, got:\n%s", string(output))
 	}
 	if !strings.Contains(string(output), "♥ If SynapSeq is useful to you, consider supporting its development:\n  https://github.com/sponsors/ruanklein") {
 		ts.Fatalf("expected support message without ANSI escapes, got:\n%s", string(output))

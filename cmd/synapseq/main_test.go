@@ -35,9 +35,10 @@ func TestRunShowsSupportMessageOnlyForExplicitHelp(ts *testing.T) {
 		options         *clistyle.CLIOptions
 		args            []string
 		wantSupportText bool
+		wantToneFlow    bool
 	}{
-		{name: "explicit help", options: &clistyle.CLIOptions{ShowHelp: true}, wantSupportText: true},
-		{name: "help from missing arguments", options: &clistyle.CLIOptions{}, wantSupportText: false},
+		{name: "explicit help", options: &clistyle.CLIOptions{ShowHelp: true}, wantSupportText: true, wantToneFlow: true},
+		{name: "help from missing arguments", options: &clistyle.CLIOptions{}, wantSupportText: false, wantToneFlow: true},
 	}
 
 	for _, test := range tests {
@@ -52,6 +53,11 @@ func TestRunShowsSupportMessageOnlyForExplicitHelp(ts *testing.T) {
 			gotSupportText := bytes.Contains(output.Bytes(), []byte("https://github.com/sponsors/ruanklein"))
 			if gotSupportText != test.wantSupportText {
 				ts.Errorf("support message present = %t, want %t", gotSupportText, test.wantSupportText)
+			}
+
+			gotToneFlow := bytes.Contains(output.Bytes(), []byte("https://tone-flow.app"))
+			if gotToneFlow != test.wantToneFlow {
+				ts.Errorf("Tone Flow banner present = %t, want %t", gotToneFlow, test.wantToneFlow)
 			}
 		})
 	}
