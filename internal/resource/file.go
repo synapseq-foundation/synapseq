@@ -35,6 +35,9 @@ func GetFile(filePath string, typ t.FileFormat) ([]byte, error) {
 	if maxSize == 0 {
 		return nil, fmt.Errorf("unsupported file type: %s", typ.String())
 	}
+	if typ == t.FormatText {
+		return GetTextFileWithLimit(filePath, maxSize)
+	}
 
 	switch {
 	case filePath == "-":
@@ -53,6 +56,36 @@ func GetFile(filePath string, typ t.FileFormat) ([]byte, error) {
 		defer file.Close()
 
 		data, err := readFile(file, maxSize)
+		if err != nil {
+			return nil, fmt.Errorf("error reading file: %v", err)
+		}
+		return data, nil
+	}
+}
+
+// GetTextFileWithLimit retrieves text from a local path, stdin, or URL and rejects oversized input.
+func GetTextFileWithLimit(filePath string, maxSize int64) ([]byte, error) {
+	if maxSize < 0 {
+		return nil, fmt.Errorf("text file size limit must not be negative")
+	}
+
+	switch {
+	case filePath == "-":
+		data, err := readTextFile(os.Stdin, maxSize)
+		if err != nil {
+			return nil, fmt.Errorf("error reading from stdin: %v", err)
+		}
+		return data, nil
+	case IsRemoteFile(filePath):
+		return getRemoteFile(filePath, maxSize)
+	default:
+		file, err := os.Open(filePath)
+		if err != nil {
+			return nil, fmt.Errorf("error opening file: %v", err)
+		}
+		defer file.Close()
+
+		data, err := readTextFile(file, maxSize)
 		if err != nil {
 			return nil, fmt.Errorf("error reading file: %v", err)
 		}
@@ -160,6 +193,17 @@ func readFile(reader io.Reader, maxSize int64) ([]byte, error) {
 	return data, nil
 }
 
+func readTextFile(reader io.Reader, maxSize int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(reader, maxSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxSize {
+		return nil, fmt.Errorf("text file exceeds maximum size of %d bytes", maxSize)
+	}
+	return data, nil
+}
+
 func copyFile(src, dst string, mode os.FileMode) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -190,7 +234,7 @@ func getRemoteFile(url string, maxSize int64) ([]byte, error) {
 		return nil, err
 	}
 
-	data, err := readFile(resp.Body, maxSize)
+	data, err := readTextFile(resp.Body, maxSize)
 	if err != nil {
 		return nil, fmt.Errorf("error reading remote file: %w", err)
 	}

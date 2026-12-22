@@ -67,22 +67,13 @@ func TestGetFile_LocalFile_NotFound(ts *testing.T) {
 	}
 }
 
-func TestGetFile_LocalFile_Truncate_Text(ts *testing.T) {
+func TestGetFile_LocalFile_RejectOversizedText(ts *testing.T) {
 	const maxSize = t.MaxTextFileSize
 	bigContent := makeBigContent(100, int(maxSize+8192))
 	path := writeTempFile(ts, "big.spsq", bigContent)
 
-	got, err := GetFile(path, t.FormatText)
-	if err != nil {
-		ts.Fatalf("GetFile() error: %v", err)
-	}
-
-	if len(got) != int(maxSize) {
-		ts.Errorf("expected %d bytes (truncated), got %d", maxSize, len(got))
-	}
-
-	if !bytes.Equal(got, bigContent[:maxSize]) {
-		ts.Error("truncated content does not match expected prefix")
+	if _, err := GetFile(path, t.FormatText); err == nil || !strings.Contains(err.Error(), "maximum size") {
+		ts.Fatalf("GetFile() error = %v, want oversized text error", err)
 	}
 }
 
@@ -129,7 +120,7 @@ func TestGetFile_Stdin(ts *testing.T) {
 	}
 }
 
-func TestGetFile_Stdin_Truncate(ts *testing.T) {
+func TestGetFile_Stdin_RejectOversizedText(ts *testing.T) {
 	oldStdin := os.Stdin
 	defer func() { os.Stdin = oldStdin }()
 
@@ -149,13 +140,8 @@ func TestGetFile_Stdin_Truncate(ts *testing.T) {
 		_, _ = writer.Write(bigContent)
 	}()
 
-	got, err := GetFile("-", t.FormatText)
-	if err != nil {
-		ts.Fatalf("GetFile() error: %v", err)
-	}
-
-	if len(got) != int(maxSize) {
-		ts.Errorf("expected %d bytes (truncated), got %d", maxSize, len(got))
+	if _, err := GetFile("-", t.FormatText); err == nil || !strings.Contains(err.Error(), "maximum size") {
+		ts.Fatalf("GetFile() error = %v, want oversized text error", err)
 	}
 }
 
@@ -431,7 +417,7 @@ func TestGetMusicFile_Local80MBLimit(ts *testing.T) {
 	}
 }
 
-func TestGetFile_HTTP_Truncate(ts *testing.T) {
+func TestGetFile_HTTP_RejectOversizedText(ts *testing.T) {
 	const maxSize = t.MaxTextFileSize
 	bigContent := makeBigContent(100, int(maxSize+8192))
 
@@ -441,13 +427,21 @@ func TestGetFile_HTTP_Truncate(ts *testing.T) {
 	}))
 	defer server.Close()
 
-	got, err := GetFile(server.URL+"/big.spsq", t.FormatText)
-	if err != nil {
-		ts.Fatalf("GetFile() error: %v", err)
+	if _, err := GetFile(server.URL+"/big.spsq", t.FormatText); err == nil || !strings.Contains(err.Error(), "maximum size") {
+		ts.Fatalf("GetFile() error = %v, want oversized text error", err)
+	}
+}
+
+func TestGetTextFileWithLimitAcceptsBoundaryAndRejectsOverflow(ts *testing.T) {
+	path := writeTempFile(ts, "boundary.spsq", []byte("1234"))
+	got, err := GetTextFileWithLimit(path, 4)
+	if err != nil || string(got) != "1234" {
+		ts.Fatalf("GetTextFileWithLimit boundary = %q, %v; want 1234, nil", got, err)
 	}
 
-	if len(got) != int(maxSize) {
-		ts.Errorf("expected %d bytes (truncated), got %d", maxSize, len(got))
+	path = writeTempFile(ts, "oversized.spsq", []byte("12345"))
+	if _, err := GetTextFileWithLimit(path, 4); err == nil || !strings.Contains(err.Error(), "maximum size") {
+		ts.Fatalf("GetTextFileWithLimit error = %v, want oversized text error", err)
 	}
 }
 

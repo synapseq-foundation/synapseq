@@ -87,7 +87,7 @@ focus-strong from focus-base
 - `from` may reference only an earlier template preset.
 - An inherited preset cannot declare new tracks; modify inherited tracks with overrides.
 - A template itself cannot contain overrides.
-- Preset names must be unique. At most 31 user presets can coexist with built-in `silence`.
+- Preset names must be unique without regard to letter case across the sequence and all imported `.spsc` files. There is no fixed preset-count limit. The sequence and unique imports share a 1 MiB text-size limit.
 - A preset has 16 channel slots. Direct track declarations fill them in order.
 
 Use a template only when all of these are true:

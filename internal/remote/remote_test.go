@@ -219,6 +219,56 @@ func TestRemoteDownloadRejectsInvalidSequenceWithoutCaching(ts *testing.T) {
 	}
 }
 
+func TestRemoteDownloadRejectsOversizedSequenceWithoutCaching(ts *testing.T) {
+	fixture, server := newRemoteTestServer()
+	defer server.Close()
+	fixture.sequence = bytes.Repeat([]byte("x"), t.MaxTextFileSize+1)
+
+	ts.Setenv("HOME", ts.TempDir())
+	if err := RemoteSyncURL(server.URL); err != nil {
+		ts.Fatalf("RemoteSyncURL error: %v", err)
+	}
+	ts.Setenv(remoteBaseURLEnv, server.URL)
+	entry, err := RemoteGet("calm-state")
+	if err != nil || entry == nil {
+		ts.Fatalf("RemoteGet error: %v, entry: %#v", err, entry)
+	}
+	if _, err := RemoteDownload(entry); err == nil || !strings.Contains(err.Error(), "maximum size") {
+		ts.Fatalf("RemoteDownload error = %v, want oversized sequence error", err)
+	}
+
+	cache, err := openRemoteCache()
+	if err != nil {
+		ts.Fatalf("openRemoteCache error: %v", err)
+	}
+	cached, err := cache.entry(entry).hasSequence()
+	if err != nil {
+		ts.Fatalf("hasSequence error: %v", err)
+	}
+	if cached {
+		ts.Fatal("oversized sequence must not be cached")
+	}
+}
+
+func TestValidateCachedSequenceRejectsOversizedText(ts *testing.T) {
+	dir := ts.TempDir()
+	cache := entryCache{
+		dir: dir,
+		entry: &t.RemoteEntry{
+			ID: "oversized",
+		},
+	}
+	if err := os.MkdirAll(cache.dir, 0o755); err != nil {
+		ts.Fatalf("MkdirAll: %v", err)
+	}
+	if err := os.WriteFile(cache.sequencePath(), bytes.Repeat([]byte("x"), t.MaxTextFileSize+1), 0o600); err != nil {
+		ts.Fatalf("WriteFile: %v", err)
+	}
+	if err := validateCachedSequence(cache); err == nil || !strings.Contains(err.Error(), "maximum size") {
+		ts.Fatalf("validateCachedSequence error = %v, want oversized text error", err)
+	}
+}
+
 func TestCustomRemoteServerSyncsOfficialFormatIndexAndDownloadsSequence(ts *testing.T) {
 	fixture, server := newRemoteTestServer()
 	defer server.Close()

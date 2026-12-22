@@ -22,47 +22,58 @@ func validateSequenceOptionPlacement(sourceFile string, lineNumber int, lineText
 	return lineDiagnostic(sourceFile, lineNumber, lineText, "options must be defined on the top of the file, before any presets or timelines")
 }
 
-func mergeSequenceExtends(sourceFile string, lineNumber int, lineText string, parsedOptions *t.ParseOptions, rawOptions *t.ParseOptions, presets *[]t.Preset, loadedExtends map[string]struct{}) error {
-	if err := validateWaveformDefinitions(sourceFile, lineNumber, lineText, rawOptions.Waveforms, parsedOptions.Waveforms); err != nil {
+func (b *sequenceBuilder) mergeExtends(lineNumber int, lineText string, parsedOptions *t.ParseOptions) error {
+	if err := validateWaveformDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.Waveforms, parsedOptions.Waveforms); err != nil {
 		return err
 	}
-	if err := validateTransitionDefinitions(sourceFile, lineNumber, lineText, rawOptions.Transitions, parsedOptions.Transitions); err != nil {
+	if err := validateTransitionDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.Transitions, parsedOptions.Transitions); err != nil {
 		return err
 	}
-	rawOptions.Merge(parsedOptions)
+	b.rawOptions.Merge(parsedOptions)
 
 	for _, extFile := range parsedOptions.Extends {
-		if _, ok := loadedExtends[extFile]; ok {
+		if _, ok := b.loadedExtends[extFile]; ok {
 			continue
 		}
 
-		extendsConfig, err := extends(extFile)
+		remainingSize := int64(t.MaxTextFileSize) - b.contentSize
+		if remainingSize < 0 {
+			return lineDiagnostic(b.sourceFile, lineNumber, lineText, "sequence and imports exceed the 1 MiB text size limit")
+		}
+		extendsConfig, importedSize, err := extendsWithLimit(extFile, remainingSize)
 		if err != nil {
-			return withSource(err, sourceFile, lineNumber, lineText)
+			return withSource(err, b.sourceFile, lineNumber, lineText)
 		}
 
-		loadedExtends[extFile] = struct{}{}
-		if err := validateWaveformDefinitions(sourceFile, lineNumber, lineText, rawOptions.Waveforms, extendsConfig.Options.Waveforms); err != nil {
+		b.loadedExtends[extFile] = struct{}{}
+		if err := validateWaveformDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.Waveforms, extendsConfig.Options.Waveforms); err != nil {
 			return err
 		}
-		if err := validateTransitionDefinitions(sourceFile, lineNumber, lineText, rawOptions.Transitions, extendsConfig.Options.Transitions); err != nil {
+		if err := validateTransitionDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.Transitions, extendsConfig.Options.Transitions); err != nil {
 			return err
 		}
-		*presets = append(*presets, extendsConfig.Presets...)
-		rawOptions.Merge(extendsConfig.Options)
+		for _, importedPreset := range extendsConfig.Presets {
+			if err := validatePresetNotDuplicate(b.sourceFile, lineNumber, lineText, importedPreset.String(), b.presetNames); err != nil {
+				return err
+			}
+		}
+		firstPosition := len(b.presets)
+		b.presets = append(b.presets, extendsConfig.Presets...)
+		for index, importedPreset := range extendsConfig.Presets {
+			b.presetNames.add(importedPreset.String(), firstPosition+index)
+		}
+		b.contentSize += importedSize
+		b.rawOptions.Merge(extendsConfig.Options)
 	}
 
-	if _, err := rawOptions.Build(); err != nil {
-		return withSource(err, sourceFile, lineNumber, lineText)
+	if _, err := b.rawOptions.Build(); err != nil {
+		return withSource(err, b.sourceFile, lineNumber, lineText)
 	}
 
 	return nil
 }
 
-func validateSequencePresetPlacement(sourceFile string, lineNumber int, lineText string, presetCount int, periods []t.Period) error {
-	if presetCount >= t.MaxPresets {
-		return lineDiagnostic(sourceFile, lineNumber, lineText, "maximum number of presets reached")
-	}
+func validateSequencePresetPlacement(sourceFile string, lineNumber int, lineText string, periods []t.Period) error {
 	if len(periods) > 0 {
 		return lineDiagnostic(sourceFile, lineNumber, lineText, "preset definitions must be before any timeline definitions")
 	}
@@ -70,8 +81,8 @@ func validateSequencePresetPlacement(sourceFile string, lineNumber int, lineText
 	return nil
 }
 
-func validatePresetNotDuplicate(sourceFile string, lineNumber int, lineText string, presetName string, presets []t.Preset) error {
-	if p.FindPreset(presetName, presets) == nil {
+func validatePresetNotDuplicate(sourceFile string, lineNumber int, lineText string, presetName string, presetNames presetIndex) error {
+	if _, exists := presetNames[presetNameKey(presetName)]; !exists {
 		return nil
 	}
 
@@ -307,14 +318,6 @@ func validateWaveformReference(name t.WaveformName, span diag.Span, definitions 
 		diagnostic.WithSuggestion(fmt.Sprintf("did you mean %q?", suggestion))
 	}
 	return diagnostic
-}
-
-func validateExtendsPresetPlacement(sourceFile string, lineNumber int, lineText string, presetCount int) error {
-	if presetCount < t.MaxPresets {
-		return nil
-	}
-
-	return lineDiagnostic(sourceFile, lineNumber, lineText, "maximum number of presets reached")
 }
 
 func finalizeExtends(rawOptions *t.ParseOptions, presets []t.Preset) (*t.Extends, error) {

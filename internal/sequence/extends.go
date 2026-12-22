@@ -14,17 +14,25 @@ import (
 
 // extends loads preset and option definitions from a .spsc file.
 func extends(fileName string) (*t.Extends, error) {
-	rawContent, err := r.GetFile(fileName, t.FormatText)
+	extendsConfig, _, err := extendsWithLimit(fileName, int64(t.MaxTextFileSize))
+	return extendsConfig, err
+}
+
+func extendsWithLimit(fileName string, maxSize int64) (*t.Extends, int64, error) {
+	rawContent, err := r.GetTextFileWithLimit(fileName, maxSize)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	absInputFile, err := filepath.Abs(fileName)
 	if err != nil {
-		return nil, fmt.Errorf("cannot resolve absolute path: %w", err)
+		return nil, 0, fmt.Errorf("cannot resolve absolute path: %w", err)
 	}
 
 	baseDir := filepath.Dir(absInputFile)
-
-	return parseExtendsContent(rawContent, absInputFile, baseDir)
+	extendsConfig, err := parseExtendsContent(rawContent, absInputFile, baseDir)
+	if err != nil {
+		return nil, 0, err
+	}
+	return extendsConfig, int64(len(rawContent)), nil
 }

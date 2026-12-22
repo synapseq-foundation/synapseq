@@ -10,7 +10,6 @@ import (
 )
 
 const (
-	MaxPresets     = 32        // Maximum number of presets
 	builtinSilence = "silence" // Represents silence built-in preset
 )
 

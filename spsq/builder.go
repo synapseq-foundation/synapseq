@@ -23,6 +23,7 @@ type Builder struct {
 	transitions []transitionOption
 	options     map[string]string
 	presets     []presetEntry
+	presetNames map[string]int
 }
 
 // ambianceOption holds the name and path of an ambiance source
@@ -77,6 +78,7 @@ func New(ctx *synapseq.AppContext) (*Builder, error) {
 		transitions: make([]transitionOption, 0),
 		options:     make(map[string]string),
 		presets:     make([]presetEntry, 0),
+		presetNames: make(map[string]int),
 	}, nil
 }
 

@@ -7,6 +7,8 @@ package sequence
 import (
 	"bufio"
 	"bytes"
+
+	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 )
 
 // SequenceFile represents a sequence file
@@ -18,9 +20,19 @@ type SequenceFile struct {
 
 // NewSequenceFile creates a new sequence file
 func NewSequenceFile(data []byte) *SequenceFile {
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 4*1024), t.MaxTextFileSize+2)
 	return &SequenceFile{
-		scanner: bufio.NewScanner(bytes.NewReader(data)),
+		scanner: scanner,
 	}
+}
+
+// Err returns any error that stopped scanning the sequence.
+func (sf *SequenceFile) Err() error {
+	if sf.scanner == nil {
+		return nil
+	}
+	return sf.scanner.Err()
 }
 
 // NextLine advances to the next line in the sequence file

@@ -88,7 +88,8 @@ Check:
 - override kinds match the inherited track and effect;
 - relative numeric overrides use a leading `+` or `-`;
 - waveform overrides use an absolute built-in or declared custom waveform name;
-- user presets remain within the engine limit;
+- preset names are unique without regard to letter case across the sequence and imported `.spsc` files;
+- the sequence and its unique imports fit within the 1 MiB aggregate text-size limit; there is no fixed preset-count limit;
 - direct presets remain within 16 channels;
 - current override indexes remain within `1` through `15`.
 

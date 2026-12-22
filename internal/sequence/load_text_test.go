@@ -5,6 +5,7 @@
 package sequence
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -876,18 +877,194 @@ alpha
 	}
 }
 
-func TestLoadTextSequence_Error_MaxPresets(ts *testing.T) {
-	var b strings.Builder
-	for i := 1; i <= t.MaxPresets-1; i++ {
-		b.WriteString("p")
-		b.WriteString(strings.Repeat("x", i%5+1))
-		b.WriteString("\n")
+func TestLoadTextSequence_SupportsMoreThan32Presets(ts *testing.T) {
+	const presetCount = 64
+	path := writeSeqFile(ts, sequenceWithPresetCount(presetCount))
+	loaded, err := loadTextSequenceFile(ts, path)
+	if err != nil {
+		ts.Fatalf("LoadTextSequence with %d presets: %v", presetCount, err)
 	}
-	b.WriteString("overflow\n")
-	path := writeSeqFile(ts, b.String())
-	_, err := loadTextSequenceFile(ts, path)
-	if err == nil {
-		ts.Fatalf("expected error for maximum number of presets reached")
+	if got := len(loaded.Presets); got != presetCount+1 {
+		ts.Fatalf("preset count = %d, want %d including built-in silence", got, presetCount+1)
+	}
+	if loaded.Presets[1].String() != "preset-0" || loaded.Presets[presetCount].String() != fmt.Sprintf("preset-%d", presetCount-1) {
+		ts.Fatalf("preset order was not preserved: first=%q last=%q", loaded.Presets[1].String(), loaded.Presets[presetCount].String())
+	}
+}
+
+func TestLoadTextSequence_TextSizeLimit(ts *testing.T) {
+	content := sequenceContentAtSize(t.MaxTextFileSize)
+	if _, err := LoadTextSequence(content, "boundary.spsq", ts.TempDir()); err != nil {
+		ts.Fatalf("LoadTextSequence at the 1 MiB limit: %v", err)
+	}
+
+	content = append(content, 'x')
+	if _, err := LoadTextSequence(content, "oversized.spsq", ts.TempDir()); err == nil || !strings.Contains(err.Error(), "1 MiB size limit") {
+		ts.Fatalf("LoadTextSequence error = %v, want 1 MiB size limit", err)
+	}
+}
+
+func TestLoadTextSequence_ExtendsSupportsMoreThan32Presets(ts *testing.T) {
+	dir := ts.TempDir()
+	writeRelFile(ts, dir, "many.spsc", sequencePresetDefinitions(64))
+	path := writeRelFile(ts, dir, "sequence.spsq", `
+@extends many
+
+# Timeline
+00:00:00 preset-0
+00:00:01 preset-63
+`)
+
+	loaded, err := loadTextSequenceFile(ts, path)
+	if err != nil {
+		ts.Fatalf("LoadTextSequence with imported presets: %v", err)
+	}
+	if got := len(loaded.Presets); got != 65 {
+		ts.Fatalf("preset count = %d, want 65 including built-in silence", got)
+	}
+}
+
+func TestLoadTextSequence_ExtendsRejectsCaseInsensitivePresetCollisions(ts *testing.T) {
+	tests := []struct {
+		name    string
+		imports string
+		local   string
+		files   map[string]string
+	}{
+		{
+			name:    "sequence and import",
+			imports: "@extends first\n",
+			local:   "alpha\n  tone 220 amplitude 10\n",
+			files: map[string]string{
+				"first.spsc": "Alpha\n  tone 220 amplitude 10\n",
+			},
+		},
+		{
+			name:    "two imports",
+			imports: "@extends first\n@extends second\n",
+			files: map[string]string{
+				"first.spsc":  "Alpha\n  tone 220 amplitude 10\n",
+				"second.spsc": "alpha\n  tone 220 amplitude 10\n",
+			},
+		},
+	}
+
+	for _, test := range tests {
+		ts.Run(test.name, func(ts *testing.T) {
+			dir := ts.TempDir()
+			for name, content := range test.files {
+				writeRelFile(ts, dir, name, content)
+			}
+			content := test.imports + test.local + "\n# Timeline\n00:00:00 alpha\n00:00:01 alpha\n"
+			path := writeRelFile(ts, dir, "sequence.spsq", content)
+			if _, err := loadTextSequenceFile(ts, path); err == nil || !strings.Contains(err.Error(), "duplicate preset definition") {
+				ts.Fatalf("LoadTextSequence error = %v, want duplicate preset definition", err)
+			}
+		})
+	}
+}
+
+func TestLoadTextSequence_ExtendsAggregateSizeLimit(ts *testing.T) {
+	dir := ts.TempDir()
+	importContent := []byte("base\n  tone 220 amplitude 10\n#" + strings.Repeat("x", 550*1024))
+	writeRelBytes(ts, dir, "first.spsc", importContent)
+	writeRelBytes(ts, dir, "second.spsc", importContent)
+	path := writeRelFile(ts, dir, "sequence.spsq", `
+@extends first
+@extends second
+
+# Timeline
+00:00:00 base
+00:00:01 base
+`)
+
+	if _, err := loadTextSequenceFile(ts, path); err == nil || !strings.Contains(err.Error(), "maximum size") {
+		ts.Fatalf("LoadTextSequence error = %v, want aggregate import size error", err)
+	}
+}
+
+func TestLoadTextSequence_ExtendsCountsSequenceInAggregateSize(ts *testing.T) {
+	dir := ts.TempDir()
+	writeRelFile(ts, dir, "small.spsc", "external\n  tone 220 amplitude 10\n"+strings.Repeat("#", 300))
+	base := []byte("@extends small\n" + sequenceWithPresetCount(2))
+	path := writeRelBytes(ts, dir, "sequence.spsq", textContentAtSize(base, t.MaxTextFileSize-100))
+
+	if _, err := loadTextSequenceFile(ts, path); err == nil || !strings.Contains(err.Error(), "maximum size") {
+		ts.Fatalf("LoadTextSequence error = %v, want sequence and import aggregate size error", err)
+	}
+}
+
+func TestLoadTextSequence_CountsRepeatedImportOnlyOnce(ts *testing.T) {
+	dir := ts.TempDir()
+	writeRelFile(ts, dir, "shared.spsc", "shared\n  tone 220 amplitude 10\n"+strings.Repeat("#", 650*1024))
+	path := writeRelFile(ts, dir, "sequence.spsq", `
+@extends shared
+@extends shared
+
+# Timeline
+00:00:00 shared
+00:00:01 shared
+`)
+
+	loaded, err := loadTextSequenceFile(ts, path)
+	if err != nil {
+		ts.Fatalf("LoadTextSequence with repeated import: %v", err)
+	}
+	if got := len(loaded.Presets); got != 2 {
+		ts.Fatalf("preset count = %d, want built-in silence and one unique import", got)
+	}
+}
+
+func sequenceWithPresetCount(count int) string {
+	return sequencePresetDefinitions(count) + fmt.Sprintf("\n# Timeline\n00:00:00 preset-0\n00:00:01 preset-%d\n", count-1)
+}
+
+func sequencePresetDefinitions(count int) string {
+	var content strings.Builder
+	for index := 0; index < count; index++ {
+		fmt.Fprintf(&content, "preset-%d\n  tone 220 amplitude 10\n", index)
+	}
+	return content.String()
+}
+
+func sequenceContentAtSize(size int) []byte {
+	return textContentAtSize([]byte(sequenceWithPresetCount(2)), size)
+}
+
+func textContentAtSize(content []byte, size int) []byte {
+	remaining := size - len(content)
+	if remaining < 0 {
+		panic("base text exceeds requested size")
+	}
+	for remaining > 32*1024 {
+		content = append(content, '#')
+		content = append(content, strings.Repeat("x", 32*1024-2)...)
+		content = append(content, '\n')
+		remaining -= 32 * 1024
+	}
+	if remaining > 0 {
+		if remaining == 1 {
+			content = append(content, '\n')
+		} else {
+			content = append(content, '#')
+			content = append(content, strings.Repeat("x", remaining-1)...)
+		}
+	}
+	return content
+}
+
+func BenchmarkLoadTextSequencePresetCounts(b *testing.B) {
+	for _, presetCount := range []int{8, 16, 30, 32, 256, 2048} {
+		content := []byte(sequenceWithPresetCount(presetCount))
+		b.Run(fmt.Sprintf("presets_%d", presetCount), func(b *testing.B) {
+			b.ReportAllocs()
+			b.SetBytes(int64(len(content)))
+			for range b.N {
+				if _, err := LoadTextSequence(content, "benchmark.spsq", "."); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }
 

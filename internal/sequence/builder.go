@@ -15,9 +15,11 @@ type sequenceBuilder struct {
 	rawContent    []byte
 	rawOptions    *t.ParseOptions
 	presets       []t.Preset
+	presetNames   presetIndex
 	periods       []t.Period
 	comments      []string
 	loadedExtends map[string]struct{}
+	contentSize   int64
 	optionsLocked bool
 	extendsMode   bool
 }
@@ -27,9 +29,13 @@ func newSequenceBuilder(rawContent []byte, sourceFile string) *sequenceBuilder {
 		sourceFile:    sourceFile,
 		rawContent:    rawContent,
 		rawOptions:    t.NewParseOptions(),
+		presetNames:   newPresetIndex(),
 		loadedExtends: make(map[string]struct{}),
+		contentSize:   int64(len(rawContent)),
 	}
-	builder.presets = append(builder.presets, *t.NewBuiltinSilencePreset())
+	silence := t.NewBuiltinSilencePreset()
+	builder.presets = append(builder.presets, *silence)
+	builder.presetNames.add(silence.String(), 0)
 	return builder
 }
 
@@ -37,6 +43,7 @@ func newExtendsBuilder(sourceFile string) *sequenceBuilder {
 	return &sequenceBuilder{
 		sourceFile:  sourceFile,
 		rawOptions:  t.NewParseOptions(),
+		presetNames: newPresetIndex(),
 		extendsMode: true,
 	}
 }
@@ -60,18 +67,14 @@ func (b *sequenceBuilder) handleOption(lineNumber int, lineText string, parsedOp
 		return err
 	}
 
-	return mergeSequenceExtends(b.sourceFile, lineNumber, lineText, parsedOptions, b.rawOptions, &b.presets, b.loadedExtends)
+	return b.mergeExtends(lineNumber, lineText, parsedOptions)
 }
 
 func (b *sequenceBuilder) handlePreset(lineNumber int, lineText string, ctx *parser.TextParser) error {
 	b.optionsLocked = true
 
-	if b.extendsMode {
-		if err := validateExtendsPresetPlacement(b.sourceFile, lineNumber, lineText, len(b.presets)); err != nil {
-			return err
-		}
-	} else {
-		if err := validateSequencePresetPlacement(b.sourceFile, lineNumber, lineText, len(b.presets), b.periods); err != nil {
+	if !b.extendsMode {
+		if err := validateSequencePresetPlacement(b.sourceFile, lineNumber, lineText, b.periods); err != nil {
 			return err
 		}
 	}
@@ -81,12 +84,14 @@ func (b *sequenceBuilder) handlePreset(lineNumber int, lineText string, ctx *par
 		return withSource(err, b.sourceFile, lineNumber, lineText)
 	}
 
-	preset, err := buildPresetFromDeclaration(b.sourceFile, lineNumber, lineText, decl, b.presets)
+	preset, err := b.buildPreset(lineNumber, lineText, decl)
 	if err != nil {
 		return err
 	}
 
+	position := len(b.presets)
 	b.presets = append(b.presets, *preset)
+	b.presetNames.add(preset.String(), position)
 	return nil
 }
 
@@ -169,7 +174,7 @@ func (b *sequenceBuilder) handleTimeline(lineNumber int, lineText string, ctx *p
 		return withSource(err, b.sourceFile, lineNumber, lineText)
 	}
 
-	period, err := buildPeriodFromDeclaration(b.sourceFile, lineNumber, lineText, decl, b.presets, b.rawOptions.Transitions)
+	period, err := b.buildPeriod(lineNumber, lineText, decl)
 	if err != nil {
 		return err
 	}

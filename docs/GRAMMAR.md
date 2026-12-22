@@ -102,6 +102,8 @@ path-or-url          = local path without extension | remote URL ;
 
 Use this grammar as a compact map of accepted line shapes. For semantic rules, timeline behavior, inheritance restrictions, path normalization, and complete validation guidance, see the [SPSQ documentation](https://synapseq.org/docs/spsq).
 
+Preset names must be unique without regard to letter case across the sequence and its imported `.spsc` files. There is no fixed preset-count limit. The sequence and all unique `.spsc` imports share a 1 MiB text-size limit; each preset still has 16 channel slots.
+
 ## Isochronic wide
 
 `tone 220 isochronic wide 10 amplitude 15` uses a fixed envelope independent of the waveform: sound occupies 75% of each cycle and the remaining 25% is silent. Each edge uses a smoothstep fade over 8% of the sound window, with a full-gain plateau between them. Waveform still defines the carrier, including custom waveforms; carrier pitch, pulse rate, and duration stay unchanged. There is no loudness compensation. Standard remains the default; standard, short and effect modulation are unchanged.
