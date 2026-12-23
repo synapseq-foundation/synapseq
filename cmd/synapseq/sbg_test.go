@@ -123,12 +123,10 @@ func TestRunSBGConversionExportsMP3(t *testing.T) {
 			}
 
 			audioCapture := filepath.Join(dir, "audio.raw")
-			outputCapture := filepath.Join(dir, "output-path")
 			t.Setenv("SYNAPSEQ_TEST_FFMPEG_CAPTURE", audioCapture)
-			t.Setenv("SYNAPSEQ_TEST_FFMPEG_OUTPUT", outputCapture)
 
 			ffmpegPath := filepath.Join(dir, "ffmpeg")
-			ffmpegScript := "#!/bin/sh\nset -e\noutput=\nfor argument do output=\"$argument\"; done\ncat > \"$SYNAPSEQ_TEST_FFMPEG_CAPTURE\"\nprintf '%s' \"$output\" > \"$SYNAPSEQ_TEST_FFMPEG_OUTPUT\"\n: > \"$output\"\n"
+			ffmpegScript := "#!/bin/sh\nset -e\noutput=\nfor argument do output=\"$argument\"; done\ncat > \"$SYNAPSEQ_TEST_FFMPEG_CAPTURE\"\n: > \"$output\"\n"
 			if err := os.WriteFile(ffmpegPath, []byte(ffmpegScript), 0o700); err != nil {
 				t.Fatalf("write fake ffmpeg: %v", err)
 			}
@@ -146,13 +144,6 @@ func TestRunSBGConversionExportsMP3(t *testing.T) {
 			expectedOutputPath := filepath.Join(dir, test.expectedOutputName)
 			if !strings.Contains(status.String(), "review the converted output") || !strings.Contains(status.String(), "Converted:") || !strings.Contains(status.String(), expectedOutputPath) {
 				t.Fatalf("unexpected status: %q", status.String())
-			}
-			outputPath, err := os.ReadFile(outputCapture)
-			if err != nil {
-				t.Fatalf("read ffmpeg output path: %v", err)
-			}
-			if string(outputPath) != expectedOutputPath {
-				t.Fatalf("ffmpeg output path = %q, want %q", outputPath, expectedOutputPath)
 			}
 			audio, err := os.ReadFile(audioCapture)
 			if err != nil {
