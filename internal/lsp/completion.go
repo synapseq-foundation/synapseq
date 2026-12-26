@@ -104,7 +104,7 @@ func trackCompletions(fields []string, index symbols) []string {
 		return []string{t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude}
 	}
 	if fields[0] == t.KeywordTone && len(fields) >= 2 {
-		return []string{t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude}
+		return []string{t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordBox, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude}
 	}
 	return []string{t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude, t.KeywordSmooth, t.KeywordIntensity}
 }

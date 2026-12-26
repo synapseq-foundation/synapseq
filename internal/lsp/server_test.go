@@ -6,6 +6,8 @@ package lsp
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -209,5 +211,37 @@ func TestIsochronicModeEditor(t *testing.T) {
 		if !slices.Contains(got, "standard") || !slices.Contains(got, "short") || !slices.Contains(got, "wide") {
 			t.Fatal(got)
 		}
+	}
+}
+
+func TestHarmonicBoxEditor(t *testing.T) {
+	if len(syntaxDiagnostics("  tone 300 box 10 amplitude 15")) != 0 {
+		t.Fatal("valid box rejected")
+	}
+	for _, line := range []string{
+		"  tone 300 box amplitude 15",
+		"  tone 300 box left-right 10 amplitude 15",
+	} {
+		if len(syntaxDiagnostics(line)) == 0 {
+			t.Fatalf("invalid box accepted: %q", line)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "box.spsq")
+	text := "alpha\n  tone 100 box 50 amplitude 15\n00:00:00 alpha\n00:01:00 alpha\n"
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	diagnostics := validateDocument(document{uri: uri.File(path), text: text})
+	if len(diagnostics) == 0 || !strings.Contains(fmt.Sprint(diagnostics[0].Message), "box beat must be < 0.4*carrier") {
+		t.Fatalf("diagnostics = %v, want box range diagnostic", diagnostics)
+	}
+	if semanticTokenType("box") != semanticTokenKeyword {
+		t.Fatal("box not keyword")
+	}
+	if got := completionValues("  tone 300 ", symbols{}); !slices.Contains(got, "box") {
+		t.Fatal(got)
+	}
+	if got := trackCompletions([]string{"tone", "300", "box", "10"}, symbols{}); !slices.Contains(got, "effect") || !slices.Contains(got, "space") {
+		t.Fatal(got)
 	}
 }

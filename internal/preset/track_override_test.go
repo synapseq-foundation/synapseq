@@ -32,6 +32,7 @@ func testTemplatePreset(ts *testing.T) *t.Preset {
 	templatePreset.Track[2] = t.Track{Type: t.TrackMonauralBeat, Carrier: 440, Resonance: 8, Amplitude: t.AmplitudePercentToRaw(15), Waveform: t.WaveformSquare}
 	templatePreset.Track[3] = t.Track{Type: t.TrackPinkNoise, NoiseSmooth: 20, Amplitude: t.AmplitudePercentToRaw(25)}
 	templatePreset.Track[4] = t.Track{Type: t.TrackMusic, SourceName: "meditation", Amplitude: t.AmplitudePercentToRaw(30), Waveform: t.WaveformSine, Effect: t.Effect{Type: t.EffectShift, Value: 10, Intensity: t.IntensityPercentToRaw(25)}}
+	templatePreset.Track[6] = t.Track{Type: t.TrackHarmonicBox, Carrier: 300, Resonance: 10, Amplitude: t.AmplitudePercentToRaw(15), Waveform: t.WaveformSine}
 	return templatePreset
 }
 
@@ -112,6 +113,11 @@ func TestApplyTrackOverride_Success(ts *testing.T) {
 				tst.Errorf("expected resonance 10, got %v", p.Track[2].Resonance)
 			}
 		}},
+		{name: "override box resonance", line: "  track 7 box -2", checkFunc: func(tst *testing.T, p *t.Preset) {
+			if p.Track[6].Resonance != 8 {
+				tst.Errorf("expected resonance 8, got %v", p.Track[6].Resonance)
+			}
+		}},
 		{name: "override smooth", line: "  track 4 smooth -5", checkFunc: func(tst *testing.T, p *t.Preset) {
 			if p.Track[3].NoiseSmooth != 15 {
 				tst.Errorf("expected smooth 15, got %v", p.Track[3].NoiseSmooth)
@@ -150,6 +156,9 @@ func TestApplyTrackOverride_Errors(ts *testing.T) {
 		{"waveform on noise track", "  track 4 waveform square"},
 		{"smooth on non-noise track", "  track 1 smooth 30"},
 		{"wrong beat type override", "  track 1 monaural 8"},
+		{"box on binaural track", "  track 1 box 8"},
+		{"monaural on box track", "  track 7 monaural 8"},
+		{"box beat out of range", "  track 7 box 150"},
 		{"modulation on pan effect", "  track 2 modulation 3"},
 		{"shift on pan effect", "  track 2 shift 3"},
 		{"invalid amplitude", "  track 1 amplitude 150"},

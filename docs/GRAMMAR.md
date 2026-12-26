@@ -65,8 +65,8 @@ waveform             = name ;
 waveform-point       = float ;  (* 0 through 100; 2 through 16384 points *)
 transition-point     = float ;  (* non-decreasing 0 through 100; 2 through 256 points; first 0, last 100 *)
 amplitude-value      = float | "left" float "right" float ;  (* each 0 through 100 *)
-beat-spec            = "binaural" [ "left-right" | "right-left" ] | "monaural" | "isochronic" [ "standard" | "short" | "wide" ] ;
-beat-kind            = "binaural" | "monaural" | "isochronic" ;
+beat-spec            = "binaural" [ "left-right" | "right-left" ] | "monaural" | "box" | "isochronic" [ "standard" | "short" | "wide" ] ;
+beat-kind            = "binaural" | "monaural" | "box" | "isochronic" ;
 noise-kind           = "white" | "pink" | "brown" ;
 tone-effect          = "pan" | "modulation" | "doppler" | "shift" ;
 noise-effect         = "pan" | "modulation" | "shift" ;
@@ -78,6 +78,7 @@ track-index          = integer ;
 override-kind        = "tone"
                      | "binaural"
                      | "monaural"
+                     | "box"
                      | "isochronic"
                      | "waveform"
                      | "pan"
@@ -108,6 +109,10 @@ path-or-url          = local path without extension | remote URL ;
 Use this grammar as a compact map of accepted line shapes. For semantic rules, timeline behavior, inheritance restrictions, path normalization, and complete validation guidance, see the [SPSQ documentation](https://synapseq.org/docs/spsq).
 
 Preset names must be unique without regard to letter case across the sequence and its imported `.spsc` files. There is no fixed preset-count limit. The sequence and all unique `.spsc` imports share a 1 MiB text-size limit; each preset still has 16 channel slots.
+
+## Harmonic Box X
+
+`tone 300 box 10 amplitude 15` renders Harmonic Box X: four oscillators, two per ear. With carrier `c` and beat `f`, the left channel plays `A = c + f/2` and `C = c - 5f/2`, and the right channel plays `B = c - f/2` and `D = c - 3f/2` (here 305 and 275 Hz left, 295 and 285 Hz right). A-B and D-C beat binaurally at `f`, A-C beats monaurally at `3f` in the left ear, B-D at `f` in the right ear, and A-D and C-B cross over at `2f`. Each ear averages its two oscillators. The beat must be non-negative and below `0.4 * carrier`, so the lowest oscillator stays above 0 Hz. `box` takes no channel modifier, accepts `pan`, `modulation`, `doppler`, `shift`, and `space` like the other tones, and is meaningful only on stereo headphones. Overrides use `track N box VALUE`; the Go builder uses `preset.Tone(300).Box(10)`.
 
 ## Isochronic wide
 

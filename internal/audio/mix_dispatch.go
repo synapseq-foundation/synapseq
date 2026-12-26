@@ -28,6 +28,8 @@ func (r *AudioRenderer) mixChannelSample(ch, frame int) stereoSample {
 		return r.mixMonauralBeat(ch, channel, signal)
 	case t.TrackIsochronicBeat:
 		return r.mixIsochronicBeat(ch, channel, signal)
+	case t.TrackHarmonicBox:
+		return r.mixHarmonicBox(ch, channel, signal)
 	case t.TrackWhiteNoise, t.TrackPinkNoise, t.TrackBrownNoise:
 		return r.mixNoise(ch, channel, signal)
 	case t.TrackAmbiance:

@@ -124,13 +124,14 @@ Supported source families:
   tone 220 binaural left-right 10 amplitude 15
   tone 220 binaural right-left 10 amplitude 15
   tone 220 monaural 10 amplitude 15
+  tone 220 box 10 amplitude 15
   tone 220 isochronic 10 amplitude 15
   tone 220 isochronic standard 10 amplitude 15
   tone 220 isochronic short 10 amplitude 15
   tone 220 isochronic wide 10 amplitude 15
 ```
 
-Tone may be pure, binaural, monaural, or isochronic. Built-in waveforms are `sine`, `square`, `triangle`, and `sawtooth`; declared custom names are accepted in the same waveform position.
+Tone may be pure, binaural, monaural, box (Harmonic Box X), or isochronic. Built-in waveforms are `sine`, `square`, `triangle`, and `sawtooth`; declared custom names are accepted in the same waveform position.
 
 **Binaural modifiers**
 
@@ -158,6 +159,7 @@ Check:
 
 - carrier and beat/resonance values are non-negative;
 - binaural and monaural beats remain below twice the carrier;
+- `box` beats are non-negative and below `0.4 * carrier`, and `box` has no `left-right`/`right-left` modifier;
 - left and optional right amplitude values, and effect intensity, are `0` through `100`;
 - a one-value amplitude is interpreted as matching left/right levels; explicit stereo amplitude must use `left VALUE right VALUE`; review asymmetric levels as intentional channel balance after `pan`;
 - noise smoothness is `0` through `100`;

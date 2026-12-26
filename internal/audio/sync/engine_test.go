@@ -98,9 +98,9 @@ func TestEngine_Sync_ResetsOffsetsAndClearsResidualState(ts *testing.T) {
 	channels := make([]t.Channel, t.NumberOfChannels)
 	channels[0].Type = t.TrackBinauralBeat
 	channels[0].Track.Effect.Type = t.EffectPan
-	channels[0].Offset = [2]int{77, 99}
+	channels[0].Offset = [4]int{77, 99}
 	channels[0].Amplitude = [2]int{11, 22}
-	channels[0].Increment = [2]int{33, 44}
+	channels[0].Increment = [4]int{33, 44}
 	channels[0].Effect.Offset = 55
 	channels[0].Effect.Increment = 66
 	channels[0].Effect.ModulationGain = 0.75
@@ -115,13 +115,13 @@ func TestEngine_Sync_ResetsOffsetsAndClearsResidualState(ts *testing.T) {
 	if channel.Type != t.TrackWhiteNoise {
 		ts.Fatalf("unexpected runtime type: got %v", channel.Type)
 	}
-	if channel.Offset != [2]int{} {
+	if channel.Offset != [4]int{} {
 		ts.Fatalf("offsets were not reset: got %v", channel.Offset)
 	}
 	if channel.Amplitude[0] != int(channel.Track.Amplitude[0]) || channel.Amplitude[1] != int(channel.Track.Amplitude[1]) {
 		ts.Fatalf("unexpected amplitudes after cleanup: got %v", channel.Amplitude)
 	}
-	if channel.Increment != [2]int{} {
+	if channel.Increment != [4]int{} {
 		ts.Fatalf("increments were not cleared: got %v", channel.Increment)
 	}
 	if channel.Effect.Increment != 0 {
@@ -348,9 +348,9 @@ func stepAlphaForTest(progress float64, steps int) float64 {
 	return 1 - legProgress
 }
 
-func compileSignalStateForTest(track t.Track) ([2]int, [2]int, int) {
+func compileSignalStateForTest(track t.Track) ([2]int, [4]int, int) {
 	var amplitude [2]int
-	var increment [2]int
+	var increment [4]int
 	effectStep := 0
 
 	if track.Effect.Type != t.EffectOff {

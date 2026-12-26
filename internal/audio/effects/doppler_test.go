@@ -25,18 +25,24 @@ func TestApplyDopplerIgnoresOtherEffects(ts *testing.T) {
 	}
 }
 
-func TestApplyDopplerPairAdvancesPhaseAndScalesBothChannels(ts *testing.T) {
+func TestApplyDopplerIncrementsAdvancesPhaseOnceAndScalesAllVoices(ts *testing.T) {
 	processor := newTestProcessor()
 	step := int(t.SineTableSize/4) * t.PhasePrecision
 	channel := &t.Channel{Effect: t.EffectState{Increment: step}}
 
-	left, right := processor.ApplyDopplerPair(channel, t.Effect{Type: t.EffectDoppler, Intensity: 1}, 100, 200)
+	got := processor.ApplyDopplerIncrements(channel, t.Effect{Type: t.EffectDoppler, Intensity: 1}, [4]int{100, 200, 300, 400})
 	if channel.Effect.Offset != step {
 		ts.Fatalf("unexpected doppler phase advance: got %d, want %d", channel.Effect.Offset, step)
 	}
 	factor := processor.calcDopplerFactor(WaveformMorph{}, step, 1)
-	if left != int(math.Round(100*factor)) || right != int(math.Round(200*factor)) {
-		ts.Fatalf("unexpected doppler pair output: got [%d %d], want [%d %d]", left, right, int(math.Round(100*factor)), int(math.Round(200*factor)))
+	want := [4]int{
+		int(math.Round(100 * factor)),
+		int(math.Round(200 * factor)),
+		int(math.Round(300 * factor)),
+		int(math.Round(400 * factor)),
+	}
+	if got != want {
+		ts.Fatalf("unexpected doppler increments: got %v, want %v", got, want)
 	}
 }
 

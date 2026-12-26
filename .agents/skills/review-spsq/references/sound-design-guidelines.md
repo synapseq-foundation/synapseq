@@ -59,7 +59,7 @@ Review:
 
 Do not claim a carrier is universally unsafe or uncomfortable from its number alone. Use cautious language such as “potentially prominent,” “may feel bright,” or “worth auditioning at low level.”
 
-Binaural content is meaningfully evaluated with stereo headphones. Monaural and isochronic pulses are physically present in the signal and may sound more explicit.
+Binaural and `box` (Harmonic Box X) content is meaningfully evaluated with stereo headphones; `box` also stacks monaural beats at 1x and 3x and a 2x crossover on top of the target binaural beat, so it is denser and more insistent than a single binaural pair at the same amplitude. Monaural and isochronic pulses are physically present in the signal and may sound more explicit.
 
 ## Noise, effects, and stereo motion
 

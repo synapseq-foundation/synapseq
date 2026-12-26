@@ -26,7 +26,7 @@
   <a href="https://synapseq.org/faq" target="_blank" rel="noopener noreferrer">FAQ</a>
 </p>
 
-**SynapSeq** turns plain-text sequences into evolving audio. Its small domain-specific language lets you combine tones, binaural, monaural, and isochronic rhythms, noise, music, ambiance, effects, and transitions on a precise timeline.
+**SynapSeq** turns plain-text sequences into evolving audio. Its small domain-specific language lets you combine tones, binaural, monaural, Harmonic Box X, and isochronic rhythms, noise, music, ambiance, effects, and transitions on a precise timeline.
 
 Sequences are stored as readable `.spsq` files, making them easy to inspect, reproduce, share, and keep under version control. You can render them from the command line or build them programmatically with the Go API.
 

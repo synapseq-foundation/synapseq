@@ -97,7 +97,7 @@ func newBenchmarkMixRenderer(tracks int) *AudioRenderer {
 			WaveformEnd:   int(wt.SineID),
 			Type:          trackType,
 			Amplitude:     [2]int{256, 256},
-			Increment: [2]int{
+			Increment: [4]int{
 				frequencyToIncrement(44100, carrier),
 				frequencyToIncrement(44100, carrier+resonance),
 			},
@@ -108,7 +108,7 @@ func newBenchmarkMixRenderer(tracks int) *AudioRenderer {
 			kind:      trackType,
 			waveform:  efx.WaveformMorph{Start: wt.SineID, End: wt.SineID},
 			amplitude: [2]int{256, 256},
-			increment: [2]int{
+			increment: [4]int{
 				frequencyToIncrement(44100, carrier),
 				frequencyToIncrement(44100, carrier+resonance),
 			},
@@ -136,11 +136,11 @@ func newBenchmarkShiftRenderer(tracks int, trackType t.TrackType, effect t.Effec
 
 	for channel := range tracks {
 		carrier := 180.0 + float64(channel*10)
-		increment := [2]int{frequencyToIncrement(sampleRate, carrier)}
+		increment := [4]int{frequencyToIncrement(sampleRate, carrier)}
 		resonance := 0.0
 		if trackType == t.TrackBinauralBeat {
 			resonance = 8
-			increment = [2]int{
+			increment = [4]int{
 				frequencyToIncrement(sampleRate, carrier+resonance/2),
 				frequencyToIncrement(sampleRate, carrier-resonance/2),
 			}

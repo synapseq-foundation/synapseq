@@ -394,3 +394,23 @@ func TestWideIsochronicFluent(t *testing.T) {
 	}
 	b.NewPreset("empty").Wide()
 }
+
+func TestHarmonicBoxFluent(t *testing.T) {
+	b, _ := New(synapseq.NewAppContext())
+	p := b.NewPreset("alpha")
+	p.Tone(300).Binaural(10).RightLeft().Box(10).Amplitude(15, 15)
+	if p.lastTrack().ToneModifier != nil {
+		t.Fatal("box retained binaural modifier")
+	}
+	loaded, err := b.PresetAt(0, p).PresetAt(time.Minute, p).Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(loaded.RawContent()), "tone 300.00 box 10.00") {
+		t.Fatalf("unexpected box content:\n%s", loaded.RawContent())
+	}
+	var absent *Preset
+	if absent.Box(10) != nil {
+		t.Fatal("nil preset box")
+	}
+}

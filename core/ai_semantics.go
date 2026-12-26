@@ -176,7 +176,7 @@ func hasAIState(loaded *LoadedContext, target aiState) bool {
 }
 
 func isAIBeatTrack(trackType string) bool {
-	return trackType == "binaural" || trackType == "monaural" || trackType == "isochronic"
+	return trackType == "binaural" || trackType == "monaural" || trackType == "isochronic" || trackType == "box"
 }
 
 func aiStateForBeat(beat float64) (aiState, bool) {

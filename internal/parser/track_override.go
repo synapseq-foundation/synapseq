@@ -52,6 +52,7 @@ func (ctx *TextParser) ParseTrackOverrideDeclaration() (*p.TrackOverrideSpec, er
 		t.KeywordBinaural,
 		t.KeywordMonaural,
 		t.KeywordIsochronic,
+		t.KeywordBox,
 		t.KeywordWaveform,
 		t.KeywordPan,
 		t.KeywordModulation,
@@ -91,7 +92,7 @@ func (ctx *TextParser) ParseTrackOverrideDeclaration() (*p.TrackOverrideSpec, er
 		}
 		decl.ValueSpan, _ = ctx.Line.LastTokenSpan()
 		decl.Relative = decl.RawValue != "" && (decl.RawValue[0] == '+' || decl.RawValue[0] == '-')
-	case t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic:
+	case t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordBox:
 		decl.RawValue, _ = ctx.Line.Peek()
 		decl.Value, err = ctx.Line.NextFloat64Strict()
 		if err != nil {

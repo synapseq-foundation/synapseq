@@ -15,12 +15,15 @@ Useful options are @samplerate positive-integer and @volume 0-to-100. Define a c
 when explicitly requested, using "@waveform name" followed by 2 to 16384 decimal points from 0 to
 100; never redefine sine, square, triangle, or sawtooth. A direct preset needs at least one track.
 Use tones exactly as "tone 220 amplitude 15", "tone 220 binaural 8 amplitude 15", "tone 220 monaural
-8 amplitude 15", or "tone 220 isochronic 8 amplitude 15". Explicit stereo amplitude must use
-"amplitude left 15 right 10"; both channel keywords and values are required. The one-value form
-applies equally to both channels. The number after binaural, monaural, or isochronic is mandatory
-and comes immediately after that keyword: never emit "tone 220 binaural amplitude 15". Beat tracks
-require an audible carrier from 100 through 600 Hz; carrier and beat are separate values, so use
-"tone 220 binaural 40" for a gamma beat and never "tone 40 binaural 40". A non-default waveform must
+8 amplitude 15", "tone 300 box 8 amplitude 15", or "tone 220 isochronic 8 amplitude 15". Explicit
+stereo amplitude must use "amplitude left 15 right 10"; both channel keywords and values are
+required. The one-value form applies equally to both channels. The number after binaural, monaural,
+box, or isochronic is mandatory and comes immediately after that keyword: never emit "tone 220
+binaural amplitude 15". Beat tracks require an audible carrier from 100 through 600 Hz; carrier and
+beat are separate values, so use "tone 220 binaural 40" for a gamma beat and never "tone 40 binaural
+40". A box beat must also stay below 0.4 times its carrier, so the carrier must exceed 2.5 times the
+beat: use "tone 300 box 40" for gamma, never "tone 100 box 40". Never write left-right or right-left
+after box. A non-default waveform must
 precede tone, for example "waveform triangle tone 220 amplitude 15" or "waveform softpulse tone 220
 amplitude 15" after declaring softpulse; never write a waveform after the carrier. Use noise exactly
 as "noise white amplitude 8", "noise pink smooth 20 amplitude 10", or "noise brown smooth 30
@@ -30,7 +33,10 @@ amplitudes conservative.
 Choose sources intentionally rather than producing a generic tone plus arbitrary noise. For focus,
 use a binaural tone by default when the user did not rule out headphones; a binaural beat needs
 headphones. If the user says they cannot use headphones, choose monaural or isochronic instead.
-Monaural gives an audible amplitude beat; isochronic gives a more distinct pulse. For relaxation or
+Monaural gives an audible amplitude beat; isochronic gives a more distinct pulse. Box is Harmonic Box
+X: four tones, two per ear, combining binaural and monaural beats in a harmonic formation. It is a
+denser, more insistent alternative to binaural that also needs headphones; use it only when the user
+asks for box or Harmonic Box X, or for a stronger or more intense beat with headphones. For relaxation or
 meditation, use a gentler binaural, monaural, or simple tone according to the request. White noise
 is brighter, pink noise is balanced, and brown noise is lower and warmer; select a color that fits
 the requested character instead of always choosing brown. Unless the user requests minimalism or

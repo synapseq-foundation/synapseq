@@ -106,7 +106,7 @@ Override syntax is:
   track INDEX KIND VALUE
 ```
 
-The current parser accepts `INDEX` values `1` through `15`. Override kinds are `tone`, `binaural`, `monaural`, `isochronic`, `waveform`, `pan`, `modulation`, `doppler`, `shift`, `smooth`, `amplitude`, and `intensity`.
+The current parser accepts `INDEX` values `1` through `15`. Override kinds are `tone`, `binaural`, `monaural`, `box`, `isochronic`, `waveform`, `pan`, `modulation`, `doppler`, `shift`, `smooth`, `amplitude`, and `intensity`.
 
 Numeric overrides beginning with `+` or `-` are relative to the template value; unsigned values replace it. `track N amplitude VALUE` updates both channels, while `track N left VALUE` and `track N right VALUE` update one channel. The override must match the inherited track: for example, `smooth` requires noise, `binaural` requires a binaural track, and `pan` requires an existing pan effect. Waveform values are absolute built-in or declared custom names, not numeric.
 
@@ -123,6 +123,7 @@ Indent every track with exactly two ASCII spaces.
   tone 220 binaural left-right 10 amplitude 15
   tone 220 binaural right-left 10 amplitude 15
   tone 220 monaural 10 amplitude 15
+  tone 220 box 10 amplitude 15
   tone 220 isochronic 10 amplitude 15
   tone 220 isochronic standard 10 amplitude 15
   tone 220 isochronic short 10 amplitude 15
@@ -136,7 +137,7 @@ Indent every track with exactly two ASCII spaces.
 
 Built-in waveforms are `sine` (default), `square`, `triangle`, and `sawtooth`; a declared custom waveform name is accepted in the same position. Tone effects are `pan`, `modulation`, `doppler`, and `shift`. When present, tokens must occur in the shown order: optional beat, optional effect, `intensity`, then `amplitude`.
 
-The waveform shapes pure, binaural, and monaural oscillators. On isochronic tracks, the same waveform shapes both the carrier and gate in `standard`/`short`; `wide` uses it only for the carrier. It also shapes pan, modulation, and doppler motion. Compatible timeline changes morph between custom and built-in tables while retaining phase. Sharp custom segments can add harmonics and aliasing because tables are not band-limited.
+The waveform shapes pure, binaural, monaural, and box oscillators. On isochronic tracks, the same waveform shapes both the carrier and gate in `standard`/`short`; `wide` uses it only for the carrier. It also shapes pan, modulation, and doppler motion. Compatible timeline changes morph between custom and built-in tables while retaining phase. Sharp custom segments can add harmonics and aliasing because tables are not band-limited.
 
 `amplitude VALUE` sets both channels. `amplitude left LEFT right RIGHT` sets final channel percentages independently; `left` always requires `right`. Both values range from `0` through `100` and are applied after effects.
 
@@ -212,6 +213,7 @@ focus
 - Amplitude and effect intensity: `0` through `100` percent.
 - Carrier and beat/resonance: greater than or equal to `0`.
 - Binaural and monaural beat values must be less than twice the carrier so the lower component remains positive.
+- `box` beat values must be non-negative and less than `0.4 * carrier` (its lowest oscillator is `carrier - 2.5 * beat`). `box` accepts no `left-right`/`right-left` modifier.
 - Noise smoothness: `0` through `100`.
 - Effect values: greater than or equal to `0`.
 - Space speed: `0` through `100`; space points: `-100` through `100`.
@@ -278,6 +280,7 @@ Here the sequence holds `relax-deep` until `00:14:00`, then fades to silence ove
 
 - Binaural uses different left/right frequencies and is most meaningful with headphones.
 - Monaural mixes nearby tones into a physically present amplitude beat.
+- `box` (Harmonic Box X) plays four tones, two per ear: left `carrier + beat/2` and `carrier - 2.5*beat`, right `carrier - beat/2` and `carrier - 1.5*beat`. It combines binaural beats at the target, monaural beats at 3x (left) and 1x (right), and a 2x crossover. It is denser than a single binaural pair and needs stereo headphones.
 - Isochronic gates one tone on and off for a pronounced pulse.
 - White noise is brightest; pink is more balanced; brown emphasizes lower frequencies.
 - Higher noise `smooth` values reduce moment-to-moment roughness without changing noise color.

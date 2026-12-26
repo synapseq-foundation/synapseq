@@ -77,10 +77,11 @@ func ApplyTrackOverride(preset *t.Preset, spec *TrackOverrideSpec) error {
 		}
 		preset.Track[idx].Effect.Value = effectValue
 
-	case t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic:
+	case t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordBox:
 		if (spec.Kind == t.KeywordBinaural && track.Type != t.TrackBinauralBeat) ||
 			(spec.Kind == t.KeywordMonaural && track.Type != t.TrackMonauralBeat) ||
-			(spec.Kind == t.KeywordIsochronic && track.Type != t.TrackIsochronicBeat) {
+			(spec.Kind == t.KeywordIsochronic && track.Type != t.TrackIsochronicBeat) ||
+			(spec.Kind == t.KeywordBox && track.Type != t.TrackHarmonicBox) {
 			return diag.Validation(fmt.Sprintf("cannot change track %d type to %q, it is %q", spec.TrackIndex, spec.Kind, track.Type.String())).WithSpan(spec.KindSpan).WithFound(spec.Kind)
 		}
 

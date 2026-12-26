@@ -17,7 +17,7 @@ type Channel struct {
 	SpaceAlpha    float64
 	Type          TrackType
 	Amplitude     [2]int
-	Increment     [2]int
-	Offset        [2]int
+	Increment     [4]int
+	Offset        [4]int
 	Effect        EffectState
 }
