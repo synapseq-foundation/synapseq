@@ -197,6 +197,42 @@ func (p *Preset) Intensity(value float64) *Preset {
 	return p
 }
 
+// Halo moves the last track in a circle around the head.
+func (p *Preset) Halo() *Preset {
+	return p.setSpace(t.SpaceHalo)
+}
+
+// Wings moves the last track in a figure eight around the head.
+func (p *Preset) Wings() *Preset {
+	return p.setSpace(t.SpaceWings)
+}
+
+// Tunnel moves the last track from back to front and back again.
+func (p *Preset) Tunnel() *Preset {
+	return p.setSpace(t.SpaceTunnel)
+}
+
+// Sweep moves the last track from left to right and back again.
+func (p *Preset) Sweep() *Preset {
+	return p.setSpace(t.SpaceSweep)
+}
+
+// Space moves the last track along a spatial path by name.
+func (p *Preset) Space(name string) *Preset {
+	return p.setSpace(t.SpaceName(name))
+}
+
+// Speed sets the spatial movement speed (0 to 100) of the last track.
+func (p *Preset) Speed(value float64) *Preset {
+	track := p.lastTrack()
+	if track == nil {
+		return p
+	}
+
+	track.Space.Speed = value
+	return p
+}
+
 // Amplitude sets the left and optional right amplitude of the last track.
 func (p *Preset) Amplitude(left float64, right ...float64) *Preset {
 	track := p.lastTrack()
@@ -229,6 +265,17 @@ func (p *Preset) setWaveform(waveform t.WaveformName) *Preset {
 	}
 
 	track.Waveform = waveform
+	return p
+}
+
+// setSpace sets the spatial path of the last track.
+func (p *Preset) setSpace(name t.SpaceName) *Preset {
+	track := p.lastTrack()
+	if track == nil {
+		return p
+	}
+
+	track.Space.Name = name
 	return p
 }
 

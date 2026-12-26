@@ -12,6 +12,7 @@ type Engine struct {
 	SampleRate          int
 	UpdateAmbianceIndex func(ch int, periodIdx int, trackType t.TrackType)
 	ResetEffect         func(ch int)
+	ResetSpace          func(ch int)
 }
 
 type Cue struct {
@@ -24,6 +25,9 @@ type ChannelCue struct {
 	WaveformStart wt.ID
 	WaveformEnd   wt.ID
 	WaveformAlpha float64
+	SpaceStart    t.Space
+	SpaceEnd      t.Space
+	SpaceAlpha    float64
 	Amplitude     [2]int
 	Increment     [2]int
 	EffectStep    int
@@ -71,6 +75,9 @@ func (e *Engine) syncChannel(ch int, channels []t.Channel, periodIdx int, cue Ch
 	channel.WaveformStart = int(cue.WaveformStart)
 	channel.WaveformEnd = int(cue.WaveformEnd)
 	channel.WaveformAlpha = cue.WaveformAlpha
+	channel.SpaceStart = cue.SpaceStart
+	channel.SpaceEnd = cue.SpaceEnd
+	channel.SpaceAlpha = cue.SpaceAlpha
 	channel.Amplitude = cue.Amplitude
 	channel.Increment = cue.Increment
 	e.updateAmbianceIndex(ch, periodIdx, cue.Track.Type)
@@ -102,6 +109,9 @@ func (e *Engine) resetRuntimeState(ch int, channel *t.Channel, previousTrackType
 	if e.ResetEffect != nil && (previousTrackType != channel.Track.Type ||
 		previousEffectType != channel.Track.Effect.Type || previousSourceName != channel.Track.SourceName) {
 		e.ResetEffect(ch)
+	}
+	if e.ResetSpace != nil && (previousTrackType != channel.Track.Type || previousSourceName != channel.Track.SourceName) {
+		e.ResetSpace(ch)
 	}
 }
 

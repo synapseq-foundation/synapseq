@@ -29,6 +29,9 @@ func (b *sequenceBuilder) mergeExtends(lineNumber int, lineText string, parsedOp
 	if err := validateTransitionDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.Transitions, parsedOptions.Transitions); err != nil {
 		return err
 	}
+	if err := validateSpaceDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.Spaces, parsedOptions.Spaces); err != nil {
+		return err
+	}
 	b.rawOptions.Merge(parsedOptions)
 
 	for _, extFile := range parsedOptions.Extends {
@@ -50,6 +53,9 @@ func (b *sequenceBuilder) mergeExtends(lineNumber int, lineText string, parsedOp
 			return err
 		}
 		if err := validateTransitionDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.Transitions, extendsConfig.Options.Transitions); err != nil {
+			return err
+		}
+		if err := validateSpaceDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.Spaces, extendsConfig.Options.Spaces); err != nil {
 			return err
 		}
 		for _, importedPreset := range extendsConfig.Presets {
@@ -216,6 +222,7 @@ func finalizeSequence(rawContent []byte, presets []t.Preset, periods []t.Period,
 		Options:     options,
 		Waveforms:   append([]t.WaveformDefinition{}, rawOptions.Waveforms...),
 		Transitions: append([]t.TransitionDefinition{}, rawOptions.Transitions...),
+		Spaces:      append([]t.SpaceDefinition{}, rawOptions.Spaces...),
 		Comments:    comments,
 		RawContent:  rawContent,
 	}, nil
@@ -238,6 +245,9 @@ func validateExtendsOptionContent(sourceFile string, lineNumber int, lineText st
 		return err
 	}
 	if err := validateTransitionDefinitions(sourceFile, lineNumber, lineText, rawOptions.Transitions, parsedOptions.Transitions); err != nil {
+		return err
+	}
+	if err := validateSpaceDefinitions(sourceFile, lineNumber, lineText, rawOptions.Spaces, parsedOptions.Spaces); err != nil {
 		return err
 	}
 	rawOptions.Merge(parsedOptions)
@@ -314,6 +324,44 @@ func validateWaveformReference(name t.WaveformName, span diag.Span, definitions 
 	}
 
 	diagnostic := diag.Validation(fmt.Sprintf("unknown waveform %q", name)).WithSpan(span).WithFound(name.String()).WithExpected(candidates...)
+	if suggestion, ok := diag.ClosestMatch(name.String(), candidates, diag.DefaultSuggestionDistance(name.String())); ok {
+		diagnostic.WithSuggestion(fmt.Sprintf("did you mean %q?", suggestion))
+	}
+	return diagnostic
+}
+
+func validateSpaceDefinitions(sourceFile string, lineNumber int, lineText string, existing []t.SpaceDefinition, incoming []t.SpaceDefinition) error {
+	names := make([]t.SpaceName, 0, len(existing)+len(incoming))
+	for _, definition := range existing {
+		names = append(names, definition.Name)
+	}
+	for _, definition := range incoming {
+		if slices.Contains(names, definition.Name) {
+			return lineDiagnostic(sourceFile, lineNumber, lineText, fmt.Sprintf("duplicate space definition: %s", definition.Name))
+		}
+		names = append(names, definition.Name)
+	}
+	return nil
+}
+
+func validateSpaceReference(space t.Space, span diag.Span, definitions []t.SpaceDefinition) error {
+	if !space.Active() {
+		return nil
+	}
+	name := space.Name
+	if slices.Contains([]t.SpaceName{t.SpaceHalo, t.SpaceWings, t.SpaceTunnel, t.SpaceSweep}, name) {
+		return nil
+	}
+
+	candidates := t.BuiltinSpaceNames()
+	for _, definition := range definitions {
+		if definition.Name == name {
+			return nil
+		}
+		candidates = append(candidates, definition.Name.String())
+	}
+
+	diagnostic := diag.Validation(fmt.Sprintf("unknown space %q", name)).WithSpan(span).WithFound(name.String()).WithExpected(candidates...)
 	if suggestion, ok := diag.ClosestMatch(name.String(), candidates, diag.DefaultSuggestionDistance(name.String())); ok {
 		diagnostic.WithSuggestion(fmt.Sprintf("did you mean %q?", suggestion))
 	}

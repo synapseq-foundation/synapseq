@@ -299,3 +299,54 @@ func TestWideIsochronicTransitions(ts *testing.T) {
 		}
 	}
 }
+
+func TestAdjustPeriods_SpaceChangeRampsWithoutCrossfade(ts *testing.T) {
+	var last, next t.Period
+
+	last.TrackStart[0] = t.Track{Type: t.TrackPinkNoise, Amplitude: t.AmplitudePercentToRaw(10), Space: t.Space{Name: t.SpaceHalo, Speed: 10}}
+	last.TrackEnd[0] = last.TrackStart[0]
+	next.TrackStart[0] = t.Track{Type: t.TrackPinkNoise, Amplitude: t.AmplitudePercentToRaw(10), Space: t.Space{Name: t.SpaceSweep, Speed: 40}}
+
+	if err := AdjustPeriods(&last, &next); err != nil {
+		ts.Fatalf("unexpected error: %v", err)
+	}
+	if last.CrossfadeOut[0].Active || next.CrossfadeIn[0].Active {
+		ts.Fatalf("space change must ramp, not crossfade: out=%+v in=%+v", last.CrossfadeOut[0], next.CrossfadeIn[0])
+	}
+	if last.TrackStart[0].Space.Name != t.SpaceHalo || last.TrackEnd[0].Space != next.TrackStart[0].Space {
+		ts.Fatalf("expected halo -> sweep ramp, got %+v -> %+v", last.TrackStart[0].Space, last.TrackEnd[0].Space)
+	}
+}
+
+func TestAdjustPeriods_TrackChangeWithSpaceStillCrossfades(ts *testing.T) {
+	var last, next t.Period
+
+	last.TrackStart[0] = t.Track{Type: t.TrackPinkNoise, Amplitude: t.AmplitudePercentToRaw(10), Space: t.Space{Name: t.SpaceHalo, Speed: 10}}
+	last.TrackEnd[0] = last.TrackStart[0]
+	next.TrackStart[0] = t.Track{Type: t.TrackPureTone, Carrier: 200, Amplitude: t.AmplitudePercentToRaw(10), Waveform: t.WaveformSine, Space: t.Space{Name: t.SpaceSweep, Speed: 40}}
+
+	if err := AdjustPeriods(&last, &next); err != nil {
+		ts.Fatalf("unexpected error: %v", err)
+	}
+	if !last.CrossfadeOut[0].Active || !next.CrossfadeIn[0].Active {
+		ts.Fatal("expected boundary crossfade for a track type change")
+	}
+	if last.CrossfadeOut[0].Track.Space.Name != t.SpaceHalo || next.CrossfadeIn[0].Track.Space.Name != t.SpaceSweep {
+		ts.Fatalf("expected each crossfade side to keep its space: out=%+v in=%+v", last.CrossfadeOut[0].Track.Space, next.CrossfadeIn[0].Track.Space)
+	}
+}
+
+func TestAdjustPeriods_SilenceInheritsSpace(ts *testing.T) {
+	var last, next t.Period
+
+	last.TrackStart[0] = t.Track{Type: t.TrackSilence}
+	last.TrackEnd[0] = t.Track{Type: t.TrackSilence}
+	next.TrackStart[0] = t.Track{Type: t.TrackPinkNoise, Amplitude: t.AmplitudePercentToRaw(10), Space: t.Space{Name: t.SpaceWings, Speed: 25}}
+
+	if err := AdjustPeriods(&last, &next); err != nil {
+		ts.Fatalf("unexpected error: %v", err)
+	}
+	if last.TrackStart[0].Space != next.TrackStart[0].Space {
+		ts.Fatalf("expected fade-in to inherit space, got %+v", last.TrackStart[0].Space)
+	}
+}

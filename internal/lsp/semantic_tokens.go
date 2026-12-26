@@ -45,6 +45,7 @@ var syntaxKeywords = map[string]struct{}{
 	t.KeywordOption + t.KeywordOptionExtends:    {},
 	t.KeywordOption + t.KeywordOptionWaveform:   {},
 	t.KeywordOption + t.KeywordOptionTransition: {},
+	t.KeywordOption + t.KeywordOptionSpace:      {},
 	t.KeywordWaveform:                           {},
 	t.KeywordSine:                               {},
 	t.KeywordSquare:                             {},
@@ -70,6 +71,10 @@ var syntaxKeywords = map[string]struct{}{
 	t.KeywordFrom:                               {},
 	t.KeywordAs:                                 {},
 	t.KeywordTemplate:                           {},
+	t.KeywordSpaceHalo:                          {},
+	t.KeywordSpaceWings:                         {},
+	t.KeywordSpaceTunnel:                        {},
+	t.KeywordSpaceSweep:                         {},
 }
 
 var syntaxParameters = map[string]struct{}{
@@ -84,6 +89,8 @@ var syntaxParameters = map[string]struct{}{
 	t.KeywordIntensity:  {},
 	t.KeywordSmooth:     {},
 	t.KeywordTrack:      {},
+	t.KeywordSpace:      {},
+	t.KeywordSpeed:      {},
 }
 
 type semanticToken struct {

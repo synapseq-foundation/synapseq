@@ -108,20 +108,23 @@ func (rp renderPlan) cue(periodIdx int, currentTimeMs int) audiosync.Cue {
 		if !rp.active[periodIdx][index] {
 			continue
 		}
-		track, waveformStart, waveformEnd, waveformAlpha, crossfade := rp.trackStateAt(window, period, index, alpha, currentTimeMs)
+		state := rp.trackStateAt(window, period, index, alpha, currentTimeMs)
 		signal := compileSignalState(planTrackState{
-			track:      track,
+			track:      state.track,
 			sampleRate: rp.sampleRate,
 		})
 		cue.Channels[index] = audiosync.ChannelCue{
 			Track:         signal.Track,
-			WaveformStart: waveformStart,
-			WaveformEnd:   waveformEnd,
-			WaveformAlpha: waveformAlpha,
+			WaveformStart: state.waveformStart,
+			WaveformEnd:   state.waveformEnd,
+			WaveformAlpha: state.waveformAlpha,
+			SpaceStart:    state.spaceStart,
+			SpaceEnd:      state.spaceEnd,
+			SpaceAlpha:    state.spaceAlpha,
 			Amplitude:     signal.Amplitude,
 			Increment:     signal.Increment,
 			EffectStep:    signal.EffectStep,
-			Crossfade:     crossfade,
+			Crossfade:     state.crossfade,
 		}
 	}
 
@@ -143,32 +146,62 @@ func periodCanProduceAudio(period t.Period, channel int) bool {
 	return false
 }
 
-func (rp renderPlan) trackStateAt(window renderWindow, period t.Period, ch int, alpha float64, currentTimeMs int) (t.Track, wt.ID, wt.ID, float64, audiosync.CrossfadeCue) {
+// planChannelState is the track and morph state of one channel at a point in time.
+type planChannelState struct {
+	track         t.Track
+	waveformStart wt.ID
+	waveformEnd   wt.ID
+	waveformAlpha float64
+	spaceStart    t.Space
+	spaceEnd      t.Space
+	spaceAlpha    float64
+	crossfade     audiosync.CrossfadeCue
+}
+
+func (rp renderPlan) trackStateAt(window renderWindow, period t.Period, ch int, alpha float64, currentTimeMs int) planChannelState {
 	waveforms := rp.waveforms[window.PeriodIndex]
 	if crossfade := period.CrossfadeOut[ch]; crossfade.Active {
+		state := fixedChannelState(crossfade.Track, waveforms.CrossfadeOut[ch])
 		duration := tl.CrossfadeDuration(window.EndMs - window.StartMs)
 		if duration > 0 && currentTimeMs >= window.EndMs-duration {
 			progress := clampUnit(float64(currentTimeMs-(window.EndMs-duration)) / float64(duration))
-			track := scaleTrackAmplitude(crossfade.Track, 1-progress)
-			return track, waveforms.CrossfadeOut[ch], waveforms.CrossfadeOut[ch], 0, audiosync.CrossfadeCue{Active: true, Direction: audiosync.CrossfadeOut, Alpha: progress}
+			state.track = scaleTrackAmplitude(crossfade.Track, 1-progress)
+			state.crossfade = audiosync.CrossfadeCue{Active: true, Direction: audiosync.CrossfadeOut, Alpha: progress}
 		}
-		track := crossfade.Track
-		return track, waveforms.CrossfadeOut[ch], waveforms.CrossfadeOut[ch], 0, audiosync.CrossfadeCue{}
+		return state
 	}
 
 	if crossfade := period.CrossfadeIn[ch]; crossfade.Active {
+		state := fixedChannelState(crossfade.Track, waveforms.CrossfadeIn[ch])
 		duration := tl.CrossfadeDuration(window.EndMs - window.StartMs)
 		if duration > 0 && currentTimeMs <= window.StartMs+duration {
 			progress := clampUnit(float64(currentTimeMs-window.StartMs) / float64(duration))
-			track := scaleTrackAmplitude(crossfade.Track, progress)
-			return track, waveforms.CrossfadeIn[ch], waveforms.CrossfadeIn[ch], 0, audiosync.CrossfadeCue{Active: true, Direction: audiosync.CrossfadeIn, Alpha: progress}
+			state.track = scaleTrackAmplitude(crossfade.Track, progress)
+			state.crossfade = audiosync.CrossfadeCue{Active: true, Direction: audiosync.CrossfadeIn, Alpha: progress}
 		}
-		track := crossfade.Track
-		return track, waveforms.CrossfadeIn[ch], waveforms.CrossfadeIn[ch], 0, audiosync.CrossfadeCue{}
+		return state
 	}
 
-	track := interpolateTrack(period.TrackStart[ch], period.TrackEnd[ch], alpha)
-	return track, waveforms.Start[ch], waveforms.End[ch], alpha, audiosync.CrossfadeCue{}
+	return planChannelState{
+		track:         interpolateTrack(period.TrackStart[ch], period.TrackEnd[ch], alpha),
+		waveformStart: waveforms.Start[ch],
+		waveformEnd:   waveforms.End[ch],
+		waveformAlpha: alpha,
+		spaceStart:    period.TrackStart[ch].Space,
+		spaceEnd:      period.TrackEnd[ch].Space,
+		spaceAlpha:    alpha,
+	}
+}
+
+// fixedChannelState keeps one crossfade side on its own waveform and space.
+func fixedChannelState(track t.Track, waveform wt.ID) planChannelState {
+	return planChannelState{
+		track:         track,
+		waveformStart: waveform,
+		waveformEnd:   waveform,
+		spaceStart:    track.Space,
+		spaceEnd:      track.Space,
+	}
 }
 
 func scaleTrackAmplitude(track t.Track, scale float64) t.Track {
@@ -206,7 +239,17 @@ func interpolateTrack(start, end t.Track, alpha float64) t.Track {
 			Value:     lerpFloat64(start.Effect.Value, end.Effect.Value, alpha),
 			Intensity: t.IntensityType(lerpFloat64(float64(start.Effect.Intensity), float64(end.Effect.Intensity), alpha)),
 		},
+		Space: interpolateSpace(start.Space, end.Space, alpha),
 	}
+}
+
+// interpolateSpace keeps the starting path and ramps speed only when the path
+// is unchanged; path changes are rendered through the cue's space morph.
+func interpolateSpace(start, end t.Space, alpha float64) t.Space {
+	if start.Name != end.Name {
+		return start
+	}
+	return t.Space{Name: start.Name, Speed: lerpFloat64(start.Speed, end.Speed, alpha)}
 }
 
 func clampUnit(value float64) float64 {

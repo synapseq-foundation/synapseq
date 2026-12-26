@@ -7,6 +7,7 @@ package audio
 import (
 	efx "github.com/synapseq-foundation/synapseq/v4/internal/audio/effects"
 	src "github.com/synapseq-foundation/synapseq/v4/internal/audio/sources"
+	"github.com/synapseq-foundation/synapseq/v4/internal/audio/space"
 	audiosync "github.com/synapseq-foundation/synapseq/v4/internal/audio/sync"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 )
@@ -17,6 +18,7 @@ type channelSignalState struct {
 	noiseSmooth float64
 	effect      t.Effect
 	waveform    efx.WaveformMorph
+	space       space.Morph
 	amplitude   [2]int
 	increment   [2]int
 }
@@ -40,6 +42,11 @@ func (r *AudioRenderer) applyCueSignalState(cue audiosync.Cue) {
 				End:   channelCue.WaveformEnd,
 				Alpha: channelCue.WaveformAlpha,
 			},
+			space: space.Morph{
+				Start: channelCue.SpaceStart,
+				End:   channelCue.SpaceEnd,
+				Alpha: channelCue.SpaceAlpha,
+			},
 			amplitude: channelCue.Amplitude,
 			increment: channelCue.Increment,
 		}
@@ -57,6 +64,7 @@ func (r *AudioRenderer) signalStateFor(ch int, channel *t.Channel) channelSignal
 		noiseSmooth: channel.Track.NoiseSmooth,
 		effect:      channel.Track.Effect,
 		waveform:    efx.WaveformMorphFromChannel(channel),
+		space:       space.MorphFromChannel(channel),
 		amplitude:   channel.Amplitude,
 		increment:   channel.Increment,
 	}

@@ -11,5 +11,9 @@ terms:
 - **[go-isatty](https://github.com/mattn/go-isatty)** - MIT; terminal capability detection.
 - **[pkg/errors](https://github.com/pkg/errors)** - BSD 2-Clause; error wrapping and stack trace utilities.
 
+Bundled data:
+
+- **[MIT KEMAR HRTF measurements](https://sound.media.mit.edu/resources/KEMAR.html)** - Copyright 1994 MIT Media Laboratory, "provided free with no restrictions on use, provided the authors are cited"; horizontal-plane head-related impulse responses used by `space`, processed as described in `docs/HRIR.md`. Gardner, W. G., and Martin, K. D., "HRTF measurements of a KEMAR dummy head microphone", MIT Media Lab Perceptual Computing Technical Report #280, 1994.
+
 All third-party copyright notices and licenses are preserved in this
 repository in compliance with their original terms.

@@ -30,6 +30,7 @@ func AdjustPeriods(last, next *t.Period) error {
 			tr0.Amplitude = [2]t.AmplitudeType{}
 			tr0.NoiseSmooth = tr2.NoiseSmooth
 			tr0.Waveform = tr2.Waveform
+			tr0.Space = tr2.Space
 			tr0.Effect.Type = tr2.Effect.Type
 			tr0.Effect.Value = tr2.Effect.Value
 			tr0.Effect.Intensity = tr2.Effect.Intensity
@@ -46,6 +47,7 @@ func AdjustPeriods(last, next *t.Period) error {
 			tr2.Effect.Type = tr1.Effect.Type
 			tr2.SourceName = tr1.SourceName
 			tr2.Waveform = tr1.Waveform
+			tr2.Space = tr1.Space
 		}
 
 		last.CrossfadeOut[ch] = t.TrackCrossfade{}
@@ -72,6 +74,7 @@ func AdjustPeriods(last, next *t.Period) error {
 		tr1.NoiseSmooth = tr2.NoiseSmooth
 		tr1.Effect.Intensity = tr2.Effect.Intensity
 		tr1.Waveform = tr2.Waveform
+		tr1.Space = tr2.Space
 		tr1.SourceName = tr2.SourceName
 	}
 	return nil

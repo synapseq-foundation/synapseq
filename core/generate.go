@@ -49,6 +49,7 @@ func (lc *LoadedContext) buildAudioRendererOptions(sequence *t.Sequence) *audio.
 		Progress:     lc.appCtx.statusProgress,
 		Waveforms:    sequence.Waveforms,
 		Transitions:  sequence.Transitions,
+		Spaces:       sequence.Spaces,
 	}
 }
 

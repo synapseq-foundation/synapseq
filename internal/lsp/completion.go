@@ -19,6 +19,7 @@ type symbols struct {
 	music       []string
 	waveforms   []string
 	transitions []string
+	spaces      []string
 }
 
 func complete(text string, position protocol.Position) protocol.CompletionItemSlice {
@@ -46,6 +47,7 @@ func completionValues(prefix string, index symbols) []string {
 			t.KeywordOption + t.KeywordOptionMusic,
 			t.KeywordOption + t.KeywordOptionWaveform,
 			t.KeywordOption + t.KeywordOptionTransition,
+			t.KeywordOption + t.KeywordOptionSpace,
 			t.KeywordOption + t.KeywordOptionExtends,
 		}
 	}
@@ -63,6 +65,9 @@ func completionValues(prefix string, index symbols) []string {
 
 func trackCompletions(fields []string, index symbols) []string {
 	if values, ok := amplitudeCompletions(fields); ok {
+		return values
+	}
+	if values, ok := spaceCompletions(fields, index); ok {
 		return values
 	}
 	if len(fields) <= 1 {
@@ -89,19 +94,45 @@ func trackCompletions(fields []string, index symbols) []string {
 			return []string{t.KeywordBinauralLeftRight, t.KeywordBinauralRightLeft}
 		}
 		if len(toneFields) > 3 {
-			return []string{t.KeywordEffect, t.KeywordAmplitude}
+			return []string{t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude}
 		}
 	}
 	if len(toneFields) >= 3 && toneFields[0] == t.KeywordTone && toneFields[2] == t.KeywordIsochronic {
 		if len(toneFields) == 3 {
 			return []string{t.KeywordIsochronicStandard, t.KeywordIsochronicShort, t.KeywordIsochronicWide}
 		}
-		return []string{t.KeywordEffect, t.KeywordAmplitude}
+		return []string{t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude}
 	}
 	if fields[0] == t.KeywordTone && len(fields) >= 2 {
-		return []string{t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordEffect, t.KeywordAmplitude}
+		return []string{t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude}
 	}
-	return []string{t.KeywordEffect, t.KeywordAmplitude, t.KeywordSmooth, t.KeywordIntensity}
+	return []string{t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude, t.KeywordSmooth, t.KeywordIntensity}
+}
+
+// spaceCompletions follows "space <name> speed <value>" before amplitude.
+func spaceCompletions(fields []string, index symbols) ([]string, bool) {
+	position := -1
+	for field := len(fields) - 1; field > 0; field-- {
+		if fields[field] == t.KeywordSpace {
+			position = field
+			break
+		}
+	}
+	if position < 0 {
+		return nil, false
+	}
+
+	switch len(fields) - position {
+	case 1:
+		return append(t.BuiltinSpaceNames(), index.spaces...), true
+	case 2:
+		return []string{t.KeywordSpeed}, true
+	case 3:
+		return []string{}, true
+	case 4:
+		return []string{t.KeywordAmplitude}, true
+	}
+	return nil, false
 }
 
 func amplitudeCompletions(fields []string) ([]string, bool) {
@@ -129,6 +160,7 @@ func collectSymbols(text string) symbols {
 		music:       []string{},
 		waveforms:   []string{},
 		transitions: []string{},
+		spaces:      []string{},
 	}
 	for _, line := range strings.Split(text, "\n") {
 		if strings.HasPrefix(line, "  ") {
@@ -151,6 +183,8 @@ func collectSymbols(text string) symbols {
 				index.waveforms = append(index.waveforms, fields[1])
 			case t.KeywordOption + t.KeywordOptionTransition:
 				index.transitions = append(index.transitions, fields[1])
+			case t.KeywordOption + t.KeywordOptionSpace:
+				index.spaces = append(index.spaces, fields[1])
 			}
 			continue
 		}
@@ -163,6 +197,7 @@ func collectSymbols(text string) symbols {
 	sort.Strings(index.music)
 	sort.Strings(index.waveforms)
 	sort.Strings(index.transitions)
+	sort.Strings(index.spaces)
 	return index
 }
 

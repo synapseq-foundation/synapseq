@@ -4,7 +4,10 @@
 
 package types
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // TrackType represents the type of track/sound
 type TrackType int
@@ -84,6 +87,8 @@ type Track struct {
 	NoiseSmooth float64
 	// Effect configuration
 	Effect Effect
+	// Optional spatial movement
+	Space Space
 }
 
 // Validate checks if the track configuration is valid
@@ -106,6 +111,12 @@ func (tr *Track) Validate() error {
 	}
 	if effect.Intensity < 0 || effect.Intensity > 1.0 {
 		return fmt.Errorf("intensity must be between 0 and 100. Received: %.2f", effect.Intensity.ToPercent())
+	}
+	if tr.Space.Speed < MinSpaceSpeed || tr.Space.Speed > MaxSpaceSpeed {
+		return fmt.Errorf("space speed must be between 0 and 100. Received: %.2f", tr.Space.Speed)
+	}
+	if !tr.Space.Active() && tr.Space.Speed != 0 {
+		return fmt.Errorf("space speed requires a space name")
 	}
 	if !effectSupportedByTrack(tr.Type, effect.Type) {
 		return fmt.Errorf("effect %q is not supported by %s tracks", effect.Type.String(), tr.Type.String())
@@ -179,28 +190,28 @@ func (tr *Track) String() string {
 		return "--"
 	case TrackPureTone:
 		if tr.Effect.Type == EffectOff {
-			return fmt.Sprintf("%s %s %s %.2f %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), KeywordTone, tr.Carrier, KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+			return fmt.Sprintf("%s %s %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), KeywordTone, tr.Carrier, tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		} else {
-			return fmt.Sprintf("%s %s %s %.2f %s %s %.2f %s %.2f %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), KeywordTone, tr.Carrier, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+			return fmt.Sprintf("%s %s %s %.2f %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), KeywordTone, tr.Carrier, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		}
 	case TrackBinauralBeat, TrackMonauralBeat, TrackIsochronicBeat:
 		if tr.Effect.Type == EffectOff {
-			return fmt.Sprintf("%s %s %s %.2f %s %.2f %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), KeywordTone, tr.Carrier, tr.toneKindString(), tr.Resonance, KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+			return fmt.Sprintf("%s %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), KeywordTone, tr.Carrier, tr.toneKindString(), tr.Resonance, tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		} else {
-			return fmt.Sprintf("%s %s %s %.2f %s %.2f %s %s %.2f %s %.2f %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), KeywordTone, tr.Carrier, tr.toneKindString(), tr.Resonance, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+			return fmt.Sprintf("%s %s %s %.2f %s %.2f %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), KeywordTone, tr.Carrier, tr.toneKindString(), tr.Resonance, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		}
 	case TrackWhiteNoise, TrackPinkNoise, TrackBrownNoise:
 		if tr.Effect.Type == EffectOff {
-			return fmt.Sprintf("%s %s %s %.2f %s %s %.2f %s %.2f", KeywordNoise, tr.Type.String(), KeywordSmooth, tr.NoiseSmooth, KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+			return fmt.Sprintf("%s %s %s %.2f%s %s %s %.2f %s %.2f", KeywordNoise, tr.Type.String(), KeywordSmooth, tr.NoiseSmooth, tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		} else {
-			return fmt.Sprintf("%s %s %s %.2f %s %s %.2f %s %.2f %s %s %.2f %s %.2f", KeywordNoise, tr.Type.String(), KeywordSmooth, tr.NoiseSmooth, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+			return fmt.Sprintf("%s %s %s %.2f %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordNoise, tr.Type.String(), KeywordSmooth, tr.NoiseSmooth, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		}
 	case TrackAmbiance, TrackMusic:
 		keyword := tr.Type.String()
 		if tr.Effect.Type == EffectOff {
-			return fmt.Sprintf("%s %s %s %s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), keyword, tr.SourceName, KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+			return fmt.Sprintf("%s %s %s %s%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), keyword, tr.SourceName, tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		}
-		return fmt.Sprintf("%s %s %s %s %s %s %.2f %s %.2f %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), keyword, tr.SourceName, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+		return fmt.Sprintf("%s %s %s %s %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), keyword, tr.SourceName, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 	default:
 		return " ???"
 	}
@@ -208,6 +219,22 @@ func (tr *Track) String() string {
 
 // ShortString returns a compact string representation of the track configuration
 func (tr *Track) ShortString() string {
+	short := tr.shortStringWithoutSpace()
+	if !tr.Space.Active() || !strings.HasSuffix(short, ")") {
+		return short
+	}
+	return fmt.Sprintf("%s %s:%s %s:%.2f)", strings.TrimSuffix(short, ")"), KeywordSpace, tr.Space.Name.String(), KeywordSpeed, tr.Space.Speed)
+}
+
+// spaceString returns the source-language spatial movement suffix placed before amplitude.
+func (tr *Track) spaceString() string {
+	if !tr.Space.Active() {
+		return ""
+	}
+	return fmt.Sprintf(" %s %s %s %.2f", KeywordSpace, tr.Space.Name.String(), KeywordSpeed, tr.Space.Speed)
+}
+
+func (tr *Track) shortStringWithoutSpace() string {
 	switch tr.Type {
 	case TrackOff, TrackSilence:
 		return " -"

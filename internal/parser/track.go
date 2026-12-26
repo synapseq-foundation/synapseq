@@ -25,6 +25,8 @@ type ParsedTrackDeclaration struct {
 	EffectType             t.EffectType
 	EffectValue            float64
 	EffectIntensityPercent float64
+	Space                  t.Space
+	SpaceSpan              diag.Span
 }
 
 // HasTrack checks if the current line is a track definition
@@ -90,7 +92,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 			return nil, err
 		}
 
-		kind, err := ctx.Line.NextExpectOneOf(t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordEffect, t.KeywordAmplitude)
+		kind, err := ctx.Line.NextExpectOneOf(t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude)
 		if err != nil {
 			return nil, err
 		}
@@ -136,7 +138,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 				return nil, err
 			}
 
-			kind, err = ctx.Line.NextExpectOneOf(t.KeywordEffect, t.KeywordAmplitude)
+			kind, err = ctx.Line.NextExpectOneOf(t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude)
 			if err != nil {
 				return nil, err
 			}
@@ -175,7 +177,14 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 			}
 			decl.EffectIntensityPercent = intensity
 
-			if _, err := ctx.Line.NextExpectOneOf(t.KeywordAmplitude); err != nil {
+			kind, err = ctx.Line.NextExpectOneOf(t.KeywordSpace, t.KeywordAmplitude)
+			if err != nil {
+				return nil, err
+			}
+		}
+
+		if kind == t.KeywordSpace {
+			if err := ctx.parseTrackSpace(decl); err != nil {
 				return nil, err
 			}
 		}
@@ -194,7 +203,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 			decl.Type = t.TrackBrownNoise
 		}
 
-		kind, err = ctx.Line.NextExpectOneOf(t.KeywordEffect, t.KeywordSmooth, t.KeywordAmplitude)
+		kind, err = ctx.Line.NextExpectOneOf(t.KeywordEffect, t.KeywordSmooth, t.KeywordSpace, t.KeywordAmplitude)
 		if err != nil {
 			return nil, err
 		}
@@ -204,7 +213,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 			if err != nil {
 				return nil, err
 			}
-			kind, err = ctx.Line.NextExpectOneOf(t.KeywordEffect, t.KeywordAmplitude)
+			kind, err = ctx.Line.NextExpectOneOf(t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude)
 			if err != nil {
 				return nil, err
 			}
@@ -241,7 +250,14 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 			}
 			decl.EffectIntensityPercent = intensity
 
-			if _, err := ctx.Line.NextExpectOneOf(t.KeywordAmplitude); err != nil {
+			kind, err = ctx.Line.NextExpectOneOf(t.KeywordSpace, t.KeywordAmplitude)
+			if err != nil {
+				return nil, err
+			}
+		}
+
+		if kind == t.KeywordSpace {
+			if err := ctx.parseTrackSpace(decl); err != nil {
 				return nil, err
 			}
 		}
@@ -268,7 +284,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 			return nil, diag.Validation(trackKeyword + " name cannot be empty").WithSpan(span)
 		}
 
-		kind, err := ctx.Line.NextExpectOneOf(t.KeywordEffect, t.KeywordAmplitude)
+		kind, err := ctx.Line.NextExpectOneOf(t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude)
 		if err != nil {
 			return nil, err
 		}
@@ -306,7 +322,14 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 			}
 			decl.EffectIntensityPercent = intensity
 
-			if _, err := ctx.Line.NextExpectOneOf(t.KeywordAmplitude); err != nil {
+			kind, err = ctx.Line.NextExpectOneOf(t.KeywordSpace, t.KeywordAmplitude)
+			if err != nil {
+				return nil, err
+			}
+		}
+
+		if kind == t.KeywordSpace {
+			if err := ctx.parseTrackSpace(decl); err != nil {
 				return nil, err
 			}
 		}

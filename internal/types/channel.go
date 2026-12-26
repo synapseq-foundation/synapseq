@@ -12,6 +12,9 @@ type Channel struct {
 	WaveformStart int
 	WaveformEnd   int
 	WaveformAlpha float64
+	SpaceStart    Space
+	SpaceEnd      Space
+	SpaceAlpha    float64
 	Type          TrackType
 	Amplitude     [2]int
 	Increment     [2]int

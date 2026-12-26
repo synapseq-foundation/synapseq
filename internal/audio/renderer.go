@@ -11,6 +11,7 @@ import (
 	amb "github.com/synapseq-foundation/synapseq/v4/internal/audio/ambiance"
 	efx "github.com/synapseq-foundation/synapseq/v4/internal/audio/effects"
 	mus "github.com/synapseq-foundation/synapseq/v4/internal/audio/music"
+	"github.com/synapseq-foundation/synapseq/v4/internal/audio/space"
 	audiosync "github.com/synapseq-foundation/synapseq/v4/internal/audio/sync"
 	wt "github.com/synapseq-foundation/synapseq/v4/internal/audio/wavetable"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
@@ -37,6 +38,7 @@ type AudioRenderer struct {
 	noiseGenerator  *NoiseGenerator
 	syncEngine      *audiosync.Engine
 	effectProcessor *efx.Processor
+	spaceProcessor  *space.Processor
 	ambianceState   *amb.Runtime
 	musicState      *mus.Runtime
 
@@ -55,6 +57,7 @@ type AudioRendererOptions struct {
 	Progress     bool
 	Waveforms    []t.WaveformDefinition
 	Transitions  []t.TransitionDefinition
+	Spaces       []t.SpaceDefinition
 }
 
 // NewAudioRenderer creates a new AudioRenderer instance
@@ -80,6 +83,13 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 		return nil, err
 	}
 	if err := validateRendererWaveforms(p, waveforms); err != nil {
+		return nil, err
+	}
+	spaces, err := space.Compile(ar.Spaces, ar.SampleRate)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateRendererSpaces(p, spaces); err != nil {
 		return nil, err
 	}
 
@@ -109,6 +119,7 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 		AudioRendererOptions: ar,
 	}
 	renderer.effectProcessor = efx.NewProcessor(renderer.SampleRate, renderer.waveTables)
+	renderer.spaceProcessor = space.NewProcessor(renderer.SampleRate, spaces)
 	renderer.syncEngine = audiosync.NewEngine(renderer.SampleRate, func(ch int, periodIdx int, trackType t.TrackType) {
 		if renderer.ambianceState != nil {
 			renderer.ambianceState.UpdateChannelIndex(ch, periodIdx, trackType)
@@ -122,6 +133,7 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 		renderer.ambianceState.ResetDoppler(ch)
 		renderer.musicState.ResetDoppler(ch)
 	}
+	renderer.syncEngine.ResetSpace = renderer.spaceProcessor.Reset
 
 	return renderer, nil
 }
@@ -138,6 +150,25 @@ func validateRendererWaveforms(periods []t.Period, registry *wt.Registry) error 
 			for _, track := range tracks {
 				if _, ok := registry.Lookup(track.Waveform); !ok {
 					return fmt.Errorf("unknown waveform %q in rendering period %d channel %d", track.Waveform, periodIndex, channel+1)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func validateRendererSpaces(periods []t.Period, registry *space.Registry) error {
+	for periodIndex := range periods {
+		for channel := range t.NumberOfChannels {
+			tracks := []t.Track{
+				periods[periodIndex].TrackStart[channel],
+				periods[periodIndex].TrackEnd[channel],
+				periods[periodIndex].CrossfadeOut[channel].Track,
+				periods[periodIndex].CrossfadeIn[channel].Track,
+			}
+			for _, track := range tracks {
+				if track.Space.Active() && !registry.Has(track.Space.Name) {
+					return fmt.Errorf("unknown space %q in rendering period %d channel %d", track.Space.Name, periodIndex, channel+1)
 				}
 			}
 		}

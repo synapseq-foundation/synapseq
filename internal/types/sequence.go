@@ -13,6 +13,7 @@ type Sequence struct {
 	Options     *SequenceOptions
 	Waveforms   []WaveformDefinition
 	Transitions []TransitionDefinition
+	Spaces      []SpaceDefinition
 	Comments    []string
 	RawContent  []byte
 }

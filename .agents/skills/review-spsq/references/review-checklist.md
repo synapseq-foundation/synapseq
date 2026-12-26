@@ -51,6 +51,7 @@ Accepted options are:
 - `@music NAME [PATH-OR-URL]`;
 - `@waveform NAME POINT POINT [POINT ...]`;
 - `@transition NAME POINT POINT [POINT ...]`;
+- `@space NAME X Y X Y [X Y ...]`;
 - `@extends PATH-OR-URL`.
 
 Check:
@@ -162,7 +163,9 @@ Check:
 - noise smoothness is `0` through `100`;
 - effect values are non-negative;
 - `smooth` appears only on noise and before any effect;
-- effect is followed by its value, `intensity`, then amplitude;
+- effect is followed by its value, `intensity`, then an optional `space`, then amplitude;
+- `space NAME speed VALUE` appears at most once, immediately before `amplitude`, on any track type; `speed` is `0` through `100`; `NAME` is `halo`, `wings`, `tunnel`, `sweep`, or a declared `@space`;
+- `@space` has 2 through 256 complete `x y` pairs, each value `-100` through `100`, and a unique name that is not built-in in any letter case;
 - external resource names match declarations.
 - custom points are interpreted as evenly spaced bipolar values (`0 -> -1`, `50 -> 0`, `100 -> +1`) with circular linear interpolation;
 - an isochronic custom waveform shapes both carrier and gate in `standard`/`short`, while `wide` uses it only for the carrier;
@@ -173,6 +176,14 @@ Check:
 - pure sine shift can resemble a pair at full wet, while non-sine harmonics, beat tracks, and noise produce more complex or subtle results;
 - binaural plus shift preserves the original binaural pair only in the dry portion and may create multiple wet spectral components;
 - `shift` is not classified as a generated binaural beat, and claims of guaranteed entrainment or perceptual response are unsupported.
+
+Spatial movement:
+
+- `space` is HRTF placement of a mono sum of the track. On a `binaural` track, warn that the result is no longer a binaural beat: both carriers reach both ears and the beat becomes acoustic, closer to a monaural beat. Report it as a Warning, not an Error, because the combination is accepted;
+- on `pan` or `shift` tracks, warn that the stereo effect is mostly lost after the mono sum; `modulation` and `doppler` remain intact;
+- high `speed` (roughly above `60`, faster than a cycle every ~3.4 seconds) over long periods can feel busy or fatiguing; slow values suit sustained sessions;
+- several tracks on the same path and speed move together and can read as one object; review whether that is intended or whether paths, speeds, or start states should differ;
+- `space` changes between periods of the same track ramp with the period transition; only track type or source changes crossfade.
 
 Do not invent unsupported codecs, effects, source types, or implied parameters.
 
@@ -235,5 +246,8 @@ Check:
 - Ambiance loops and may expose MP3 padding at loop points.
 - A source/effect mismatch crossfades instead of interpolating parameters.
 - Amplitude is a control percentage, not dB SPL.
+- `space` changes level with distance: `amplitude` is reached only at `0 0`, edge positions are about 6 dB quieter, so a `halo` track sounds quieter than the same track without `space`, and paths through the centre swell as they pass.
+- Front/back movement (`tunnel`, or custom paths along `y`) is a weak cue on headphones, especially on low pure tones; flag `tunnel` on a low tone as likely to be heard mainly as a level swell.
+- A spatialized `binaural` track is valid but no longer delivers separate carriers to each ear.
 - Compatible waveform changes, including custom-to-built-in changes, morph by phase-aligned table interpolation rather than boundary crossfade.
 - A syntactically valid combination can still be dense, masked, abrupt, or artistically incoherent.

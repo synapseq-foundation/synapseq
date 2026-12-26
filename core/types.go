@@ -58,7 +58,7 @@ type Preset struct {
 
 // Track holds a track, including its
 // index, type, line, amplitude, carrier, resonance, waveform,
-// source name, noise smooth, and effect.
+// source name, noise smooth, effect, and spatial movement.
 type Track struct {
 	Index       int
 	Waveform    string
@@ -69,6 +69,7 @@ type Track struct {
 	SourceName  string
 	NoiseSmooth float64
 	Effect      Effect
+	Space       Space
 	Line        string
 }
 
@@ -77,6 +78,12 @@ type Effect struct {
 	Type      string
 	Value     float64
 	Intensity float64
+}
+
+// Space holds the optional spatial movement of a track: its path name and speed.
+type Space struct {
+	Name  string
+	Speed float64
 }
 
 // TimelineEntry holds a timeline entry for a preset, including its time, preset name, transition, steps, and line.
