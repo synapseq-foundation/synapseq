@@ -12,7 +12,7 @@ import (
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 )
 
-// parseSpaceDefinition parses "@space name x y x y ..." after the option keyword.
+// parseSpaceDefinition parses "@space name x y z x y z ..." after the option keyword.
 func (ctx *TextParser) parseSpaceDefinition() (t.SpaceDefinition, error) {
 	name, ok := ctx.Line.NextToken()
 	if !ok {
@@ -41,22 +41,22 @@ func (ctx *TextParser) parseSpaceDefinition() (t.SpaceDefinition, error) {
 		if value < -100 || value > 100 {
 			return t.SpaceDefinition{}, diag.Validation("space points must be between -100 and 100").WithSpan(valueSpan).WithFound(fmt.Sprintf("%g", value))
 		}
-		if len(values) == 2*t.MaxSpacePoints {
+		if len(values) == 3*t.MaxSpacePoints {
 			return t.SpaceDefinition{}, diag.Validation(fmt.Sprintf("space cannot contain more than %d points", t.MaxSpacePoints)).WithSpan(valueSpan)
 		}
 		values = append(values, t.NormalizeSpacePoint(value))
 		lastSpan = valueSpan
 	}
-	if len(values)%2 != 0 {
-		return t.SpaceDefinition{}, diag.Validation("space points must be x y pairs").WithSpan(lastSpan).WithFound(fmt.Sprintf("%d values", len(values)))
+	if len(values)%3 != 0 {
+		return t.SpaceDefinition{}, diag.Validation("space points must be x y z triples").WithSpan(lastSpan).WithFound(fmt.Sprintf("%d values", len(values)))
 	}
-	if len(values)/2 < t.MinSpacePoints {
+	if len(values)/3 < t.MinSpacePoints {
 		return t.SpaceDefinition{}, diag.Validation(fmt.Sprintf("space must contain at least %d points", t.MinSpacePoints)).WithSpan(nameSpan).WithFound(name)
 	}
 
-	points := make([]t.SpacePoint, 0, len(values)/2)
-	for i := 0; i < len(values); i += 2 {
-		points = append(points, t.SpacePoint{X: values[i], Y: values[i+1]})
+	points := make([]t.SpacePoint, 0, len(values)/3)
+	for i := 0; i < len(values); i += 3 {
+		points = append(points, t.SpacePoint{X: values[i], Y: values[i+1], Z: values[i+2]})
 	}
 
 	return t.SpaceDefinition{Name: t.SpaceName(name), Points: points}, nil

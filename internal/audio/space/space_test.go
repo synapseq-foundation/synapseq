@@ -23,7 +23,7 @@ func mustCompile(tb testing.TB, sampleRate int, definitions ...t.SpaceDefinition
 
 func TestCompile(ts *testing.T) {
 	registry := mustCompile(ts, 44100, t.SpaceDefinition{Name: "drift", Points: []t.SpacePoint{{X: -1}, {X: 1}}})
-	for _, name := range []t.SpaceName{t.SpaceHalo, t.SpaceWings, t.SpaceTunnel, t.SpaceSweep, "drift"} {
+	for _, name := range []t.SpaceName{t.SpaceOrbit, t.SpaceEight, t.SpaceSpiral, t.SpaceZen, "drift"} {
 		if !registry.Has(name) {
 			ts.Errorf("expected registry to contain %q", name)
 		}
@@ -40,7 +40,7 @@ func TestCompileErrors(ts *testing.T) {
 		sampleRate  int
 	}{
 		{"sample rate", nil, 0},
-		{"builtin collision", []t.SpaceDefinition{{Name: t.SpaceHalo, Points: []t.SpacePoint{{}, {}}}}, 44100},
+		{"builtin collision", []t.SpaceDefinition{{Name: t.SpaceOrbit, Points: []t.SpacePoint{{}, {}}}}, 44100},
 		{"duplicate", []t.SpaceDefinition{{Name: "a", Points: []t.SpacePoint{{}, {}}}, {Name: "a", Points: []t.SpacePoint{{}, {}}}}, 44100},
 		{"too few", []t.SpaceDefinition{{Name: "a", Points: []t.SpacePoint{{}}}}, 44100},
 		{"out of range", []t.SpaceDefinition{{Name: "a", Points: []t.SpacePoint{{X: 2}, {}}}}, 44100},
@@ -59,17 +59,31 @@ func TestPositionClosedPath(ts *testing.T) {
 		phase float64
 		x, y  float64
 	}{
-		{0, -1, 0},
-		{0.25, 0, 0},
-		{0.5, 1, 0},
-		{0.75, 0, 0},
-		{1, -1, 0},
+		{0, 0, 0.6},
+		{0.25, 0.6, 0},
+		{0.5, 0, -0.6},
+		{0.75, -0.6, 0},
+		{1, 0, 0.6},
 	}
 	for _, test := range tests {
-		x, y := registry.Position(t.SpaceSweep, test.phase)
-		if math.Abs(x-test.x) > 1e-9 || math.Abs(y-test.y) > 1e-9 {
-			ts.Errorf("sweep at %.2f: expected (%.2f, %.2f), got (%.4f, %.4f)", test.phase, test.x, test.y, x, y)
+		point := registry.Position(t.SpaceZen, test.phase)
+		if math.Abs(point.X-test.x) > 1e-3 || math.Abs(point.Y-test.y) > 1e-3 || point.Z != 0 {
+			ts.Errorf("zen at %.2f: expected (%.2f, %.2f, 0), got %+v", test.phase, test.x, test.y, point)
 		}
+	}
+	// The spline stays round between the points and moves at an even speed.
+	for step := range 64 {
+		point := registry.Position(t.SpaceZen, float64(step)/64)
+		if radius := math.Hypot(point.X, point.Y); math.Abs(radius-0.6) > 0.01 {
+			ts.Fatalf("zen at %d/64: radius %.4f, want 0.6", step, radius)
+		}
+		if angle := math.Atan2(point.X, point.Y); math.Abs(math.Remainder(angle-2*math.Pi*float64(step)/64, 2*math.Pi)) > 0.01 {
+			ts.Fatalf("zen at %d/64: angle %.4f is not evenly spaced", step, angle)
+		}
+	}
+	// spiral rises from below to above and back while circling twice.
+	if bottom, top := registry.Position(t.SpaceSpiral, 0), registry.Position(t.SpaceSpiral, 0.5); bottom.Z > -0.69 || top.Z < 0.69 {
+		ts.Fatalf("spiral should run from z -0.7 to 0.7, got %g and %g", bottom.Z, top.Z)
 	}
 }
 
@@ -79,7 +93,7 @@ func TestBuiltinPathsStayInRange(ts *testing.T) {
 			ts.Errorf("%s: too few points", definition.Name)
 		}
 		for _, point := range definition.Points {
-			if !validCoordinate(point.X) || !validCoordinate(point.Y) {
+			if !validCoordinate(point.X) || !validCoordinate(point.Y) || !validCoordinate(point.Z) {
 				ts.Errorf("%s: invalid point %+v", definition.Name, point)
 			}
 		}
@@ -107,7 +121,7 @@ func TestHRIRResampleKeepsDuration(ts *testing.T) {
 		if err != nil {
 			ts.Fatalf("loadHRIR(%d): %v", rate, err)
 		}
-		want := int(math.Ceil(hrirSourceTaps * float64(rate) / hrirSourceRate))
+		want := int(math.Ceil(hrirCoreTaps * float64(rate) / hrirSourceRate))
 		if set.taps != want {
 			ts.Errorf("rate %d: expected %d taps, got %d", rate, want, set.taps)
 		}
@@ -120,20 +134,37 @@ func TestHRIRInterpolationBetweenNeighbours(ts *testing.T) {
 		ts.Fatalf("loadHRIR: %v", err)
 	}
 	dst := [hrirEars][]float64{make([]float64, set.taps), make([]float64, set.taps)}
-	var delays [hrirEars]float64
-	set.interpolate(2.5, 1, &dst, &delays)
-	for tap := range set.taps {
-		a, b := set.cores[0][0][tap], set.cores[1][0][tap]
-		want := distanceGain(1) * (a + b) / 2
-		if math.Abs(dst[0][tap]-want) > 1e-12 {
-			ts.Fatalf("tap %d: expected midpoint %g, got %g", tap, want, dst[0][tap])
+	var delays, levels [hrirEars]float64
+	horizontal, above := set.first[4], set.first[5]
+	tests := []struct {
+		name               string
+		azimuth, elevation float64
+		first, second      int
+	}{
+		{"between azimuths", 2.5, 0, horizontal, horizontal + 1},
+		{"between rings", 0, 5, horizontal, above},
+	}
+	for _, test := range tests {
+		set.interpolate(test.azimuth, test.elevation, 1, &dst, &delays, &levels)
+		for tap := range set.taps {
+			want := distanceGain(1) * (set.cores[test.first][0][tap] + set.cores[test.second][0][tap]) / 2
+			if math.Abs(dst[0][tap]-want) > 1e-12 {
+				ts.Fatalf("%s tap %d: expected midpoint %g, got %g", test.name, tap, want, dst[0][tap])
+			}
+		}
+		if want := (set.delays[test.first][0] + set.delays[test.second][0]) / 2; math.Abs(delays[0]-want) > 1e-12 {
+			ts.Fatalf("%s: expected midpoint delay %g, got %g", test.name, want, delays[0])
 		}
 	}
-	if want := (set.delays[0][0] + set.delays[1][0]) / 2; math.Abs(delays[0]-want) > 1e-12 {
-		ts.Fatalf("expected midpoint delay %g, got %g", want, delays[0])
+
+	// Overhead there is one measurement, whatever the azimuth.
+	set.interpolate(123, 90, 1, &dst, &delays, &levels)
+	top := len(set.cores) - 1
+	if math.Abs(dst[0][1]-distanceGain(1)*set.cores[top][0][1]) > 1e-12 {
+		ts.Fatal("expected the overhead measurement at elevation 90")
 	}
 
-	set.interpolate(90, 0, &dst, &delays)
+	set.interpolate(90, 0, 0, &dst, &delays, &levels)
 	if delays[0] != 0 || delays[1] != 0 || dst[0][0] != 1 {
 		ts.Fatalf("expected an undelayed unit impulse at the centre, got delays %v and first tap %g", delays, dst[0][0])
 	}
@@ -144,15 +175,16 @@ func TestHRIRCoresHaveNoLeadingDelay(ts *testing.T) {
 	if err != nil {
 		ts.Fatalf("loadHRIR: %v", err)
 	}
-	for azimuth := range hrirAzimuthCount {
+	for position := range set.cores {
 		for ear := range hrirEars {
-			if set.cores[azimuth][ear][0] == 0 {
-				ts.Fatalf("azimuth %d ear %d: core still starts with a delay", azimuth, ear)
+			if set.cores[position][ear][0] == 0 {
+				ts.Fatalf("position %d ear %d: core still starts with a delay", position, ear)
 			}
 		}
 	}
 	// At 90 degrees the right ear hears the source about 0.7 ms earlier.
-	if itd := set.delays[18][0] - set.delays[18][1]; itd < 25 || itd > 35 {
+	right := set.first[4] + 18
+	if itd := set.delays[right][0] - set.delays[right][1]; itd < 25 || itd > 35 {
 		ts.Fatalf("unexpected interaural delay at 90 degrees: %g samples", itd)
 	}
 }
@@ -225,7 +257,7 @@ func TestProcessorInactiveIsPassthrough(ts *testing.T) {
 
 func TestProcessorRampToDryEndsUnchanged(ts *testing.T) {
 	processor := NewProcessor(44100, mustCompile(ts, 44100))
-	morph := Morph{Start: t.Space{Name: t.SpaceHalo, Speed: 50}, Alpha: 1}
+	morph := Morph{Start: t.Space{Name: t.SpaceOrbit, Speed: 50}, Alpha: 1}
 	for range 300 {
 		processor.Apply(0, morph, 1000, -1000)
 	}
@@ -236,7 +268,7 @@ func TestProcessorRampToDryEndsUnchanged(ts *testing.T) {
 
 func TestProcessorResetClearsHistory(ts *testing.T) {
 	processor := NewProcessor(44100, mustCompile(ts, 44100))
-	morph := Morph{Start: t.Space{Name: t.SpaceHalo, Speed: 50}, End: t.Space{Name: t.SpaceHalo, Speed: 50}}
+	morph := Morph{Start: t.Space{Name: t.SpaceOrbit, Speed: 50}, End: t.Space{Name: t.SpaceOrbit, Speed: 50}}
 	for range 64 {
 		processor.Apply(3, morph, 10000, 10000)
 	}
@@ -252,9 +284,10 @@ func TestProcessorResetClearsHistory(ts *testing.T) {
 func TestProcessorMovesAlongPath(ts *testing.T) {
 	sampleRate := 8000
 	processor := NewProcessor(sampleRate, mustCompile(ts, sampleRate))
-	morph := Morph{Start: t.Space{Name: t.SpaceSweep, Speed: 100}, End: t.Space{Name: t.SpaceSweep, Speed: 100}}
+	morph := Morph{Start: t.Space{Name: t.SpaceZen, Speed: 100}, End: t.Space{Name: t.SpaceZen, Speed: 100}}
 
-	// Speed 100 is 2 cycles per second: sweep starts on the left and is on the right at 1/4 s.
+	// Speed 100 is 2 cycles per second: zen starts in front, passes the right
+	// at 1/8 s and the left at 3/8 s.
 	frame := 0
 	balance := func(frames int) float64 {
 		var left, right float64
@@ -268,11 +301,11 @@ func TestProcessorMovesAlongPath(ts *testing.T) {
 		return 10 * math.Log10(right/left)
 	}
 	balance(sampleRate / 16)
-	first := balance(sampleRate / 16)
+	right := balance(sampleRate / 8)
 	balance(sampleRate / 16)
-	second := balance(sampleRate / 16)
-	if first >= 0 || second <= 0 {
-		ts.Fatalf("expected left then right balance, got %.2f dB then %.2f dB", first, second)
+	left := balance(sampleRate / 8)
+	if right <= 0 || left >= 0 {
+		ts.Fatalf("expected right then left balance, got %.2f dB then %.2f dB", right, left)
 	}
 }
 
@@ -396,7 +429,7 @@ func TestProcessorRampMovesThroughCentreWithoutMixing(ts *testing.T) {
 
 func TestProcessorRampRestoresStereoInput(ts *testing.T) {
 	processor := NewProcessor(44100, mustCompile(ts, 44100))
-	morph := Morph{End: t.Space{Name: t.SpaceHalo, Speed: 20}}
+	morph := Morph{End: t.Space{Name: t.SpaceOrbit, Speed: 20}}
 	for range 300 {
 		processor.Apply(0, morph, 1000, -3000)
 	}
@@ -479,6 +512,91 @@ func TestProcessorKeepsBinauralCarriersOnTheirEars(ts *testing.T) {
 			if leftSeparation < 8 || rightSeparation < 8 {
 				ts.Errorf("%v Hz at %s: own carrier only %.1f dB (left) and %.1f dB (right) above the other, want >= 8 dB",
 					carrier, name, leftSeparation, rightSeparation)
+			}
+		}
+	}
+}
+
+// fixedImpulse renders an impulse at a fixed point and returns both ears.
+func fixedImpulse(tb testing.TB, point t.SpacePoint, frames int) ([]float64, []float64) {
+	tb.Helper()
+	registry := mustCompile(tb, 44100, t.SpaceDefinition{Name: "fixed", Points: []t.SpacePoint{point, point}})
+	processor := NewProcessor(44100, registry)
+	morph := Morph{Start: t.Space{Name: "fixed"}, End: t.Space{Name: "fixed"}}
+	left, right := make([]float64, frames), make([]float64, frames)
+	for n := range frames {
+		input := 0
+		if n == 0 {
+			input = 100000
+		}
+		l, r := processor.Apply(0, morph, input, input)
+		left[n], right[n] = float64(l), float64(r)
+	}
+	return left, right
+}
+
+func TestProcessorPlacesSourceOverhead(ts *testing.T) {
+	left, right := fixedImpulse(ts, t.SpacePoint{Z: 1}, 256)
+	leftEnergy, leftOnset := energyAndOnset(left)
+	rightEnergy, rightOnset := energyAndOnset(right)
+	if diff := 10 * math.Log10(leftEnergy/rightEnergy); math.Abs(diff) > 1 || leftOnset != rightOnset {
+		ts.Fatalf("overhead should reach both ears alike, got %.2f dB and onsets %d/%d", diff, leftOnset, rightOnset)
+	}
+	front, _ := fixedImpulse(ts, t.SpacePoint{Y: 1}, 256)
+	var difference float64
+	for n := range left {
+		difference += (left[n] - front[n]) * (left[n] - front[n])
+	}
+	if difference < 0.01*leftEnergy {
+		ts.Fatal("overhead should sound different from in front")
+	}
+}
+
+func TestRoomReflectionsGrowWithDistance(ts *testing.T) {
+	reflected := func(radius float64) float64 {
+		left, _ := fixedImpulse(ts, t.SpacePoint{Y: radius}, 2048)
+		direct, late := 0.0, 0.0
+		for n, value := range left {
+			if n < 280 { // before the first reflection at about 7 ms
+				direct += value * value
+			} else {
+				late += value * value
+			}
+		}
+		return late / direct
+	}
+	if centre := reflected(0); centre != 0 {
+		ts.Fatalf("expected no reflections at the centre, got ratio %g", centre)
+	}
+	half, edge := reflected(0.5), reflected(1)
+	if half <= 0 || edge <= 2*half {
+		ts.Fatalf("expected reflections to grow with distance, got %g at half and %g at the edge", half, edge)
+	}
+}
+
+func TestResponsesNeverBoostAboveInput(ts *testing.T) {
+	set, err := loadHRIR(44100)
+	if err != nil {
+		ts.Fatalf("loadHRIR: %v", err)
+	}
+	dst := [hrirEars][]float64{make([]float64, set.taps), make([]float64, set.taps)}
+	var delays, levels [hrirEars]float64
+	for _, radius := range []float64{0.25, 0.5, 1} {
+		for elevation := -40.0; elevation <= 90; elevation += 15 {
+			for azimuth := 0.0; azimuth < 360; azimuth += 20 {
+				set.interpolate(azimuth, elevation, radius, &dst, &delays, &levels)
+				for ear := range hrirEars {
+					spectrum := make([]complex128, 1024)
+					for tap, value := range dst[ear] {
+						spectrum[tap] = complex(value, 0)
+					}
+					fft(spectrum, false)
+					for _, value := range spectrum[:512] {
+						if cmplx.Abs(value) > 1.0001 {
+							ts.Fatalf("azimuth %g elevation %g radius %g ear %d boosts to %.3f", azimuth, elevation, radius, ear, cmplx.Abs(value))
+						}
+					}
+				}
 			}
 		}
 	}

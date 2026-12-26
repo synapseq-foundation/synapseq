@@ -49,9 +49,14 @@ type channelState struct {
 	delayFrom   [hrirEars]float64
 	delayTo     [hrirEars]float64
 
-	// Distance gain of the side signal, gliding between kernel updates.
-	sideFrom float64
-	sideTo   float64
+	// Per-ear gain of the side signal, gliding between kernel updates.
+	sideFrom [hrirEars]float64
+	sideTo   [hrirEars]float64
+	// Level of the early reflections, gliding between kernel updates.
+	roomFrom float64
+	roomTo   float64
+
+	room room
 }
 
 // Processor renders HRTF spatial movement for every sequencer channel.
@@ -77,6 +82,7 @@ func NewProcessor(sampleRate int, registry *Registry) *Processor {
 		state.kernelStep = [hrirEars][]float64{make([]float64, taps), make([]float64, taps)}
 		state.kernelTarget = [hrirEars][]float64{make([]float64, taps), make([]float64, taps)}
 		state.delayLines = [hrirEars][]float64{make([]float64, processor.delaySize), make([]float64, processor.delaySize)}
+		state.room = newRoom(sampleRate)
 	}
 	return processor
 }
@@ -111,17 +117,23 @@ func (p *Processor) Apply(ch int, morph Morph, left, right int) (int, int) {
 	coreLeft, coreRight := state.convolve(taps)
 
 	// The side signal, which carries binaural beats and stereo width, stays
-	// on its own ears and only follows the distance. It shares each ear's
+	// on its own ears and follows each ear's level. It shares each ear's
 	// delay, so it stays aligned with the spatialized mid.
 	progress := float64(state.frames) / kernelUpdateFrames
-	side *= state.sideFrom + (state.sideTo-state.sideFrom)*progress
-	coreLeft += side
-	coreRight -= side
+	coreLeft += side * (state.sideFrom[0] + (state.sideTo[0]-state.sideFrom[0])*progress)
+	coreRight -= side * (state.sideFrom[1] + (state.sideTo[1]-state.sideFrom[1])*progress)
 
 	// Delays glide linearly between kernel updates so arrival times never jump.
 	outLeft := p.delayed(state, 0, coreLeft, state.delayFrom[0]+(state.delayTo[0]-state.delayFrom[0])*progress)
 	outRight := p.delayed(state, 1, coreRight, state.delayFrom[1]+(state.delayTo[1]-state.delayFrom[1])*progress)
 	state.delayCursor = (state.delayCursor + 1) % p.delaySize
+
+	// Early reflections grow with the distance from the centre, where the
+	// output still equals the input.
+	roomLeft, roomRight := state.room.process(float64(left), float64(right))
+	roomGain := state.roomFrom + (state.roomTo-state.roomFrom)*progress
+	outLeft += roomLeft * roomGain
+	outRight += roomRight * roomGain
 
 	state.cursor = (state.cursor + 1) % taps
 	state.frames = (state.frames + 1) % kernelUpdateFrames
@@ -151,12 +163,14 @@ func (state *channelState) convolve(taps int) (float64, float64) {
 // updateKernel recomputes the core and delay targets for the current position.
 // The distance from the centre is scaled by the wet amount of the ramp.
 func (p *Processor) updateKernel(state *channelState, morph Morph, wet float64) {
-	x, y := p.position(morph, state.phase)
-	radius := math.Min(1, math.Hypot(x, y)) * wet
-	azimuth := math.Atan2(x, y) * 180 / math.Pi
+	point := p.position(morph, state.phase)
+	horizontal := math.Hypot(point.X, point.Y)
+	radius := math.Min(1, math.Hypot(horizontal, point.Z)) * wet
+	azimuth := math.Atan2(point.X, point.Y) * 180 / math.Pi
+	elevation := math.Atan2(point.Z, horizontal) * 180 / math.Pi
 
-	var delays [hrirEars]float64
-	p.registry.hrir.interpolate(azimuth, radius, &state.kernelTarget, &delays)
+	var delays, sides [hrirEars]float64
+	p.registry.hrir.interpolate(azimuth, elevation, radius, &state.kernelTarget, &delays, &sides)
 	for ear := range hrirEars {
 		if !state.ready {
 			copy(state.kernel[ear], state.kernelTarget[ear])
@@ -167,13 +181,12 @@ func (p *Processor) updateKernel(state *channelState, morph Morph, wet float64) 
 			state.kernelStep[ear][tap] = (target - state.kernel[ear][tap]) / kernelUpdateFrames
 		}
 	}
-	sideGain := distanceGain(radius)
 	if state.ready {
-		state.delayFrom, state.sideFrom = state.delayTo, state.sideTo
+		state.delayFrom, state.sideFrom, state.roomFrom = state.delayTo, state.sideTo, state.roomTo
 	} else {
-		state.delayFrom, state.sideFrom = delays, sideGain
+		state.delayFrom, state.sideFrom, state.roomFrom = delays, sides, radius
 	}
-	state.delayTo, state.sideTo = delays, sideGain
+	state.delayTo, state.sideTo, state.roomTo = delays, sides, radius
 	state.ready = true
 }
 
@@ -221,16 +234,21 @@ func (p *Processor) Reset(ch int) {
 	clear(state.history)
 	clear(state.delayLines[0])
 	clear(state.delayLines[1])
+	state.room.reset()
 }
 
 // position returns the ramped position: between two paths it interpolates the
 // positions; when only one side moves, that side's path is used.
-func (p *Processor) position(morph Morph, phase float64) (float64, float64) {
+func (p *Processor) position(morph Morph, phase float64) t.SpacePoint {
 	switch {
 	case morph.Start.Active() && morph.End.Active():
-		startX, startY := p.registry.Position(morph.Start.Name, phase)
-		endX, endY := p.registry.Position(morph.End.Name, phase)
-		return startX + (endX-startX)*morph.Alpha, startY + (endY-startY)*morph.Alpha
+		start := p.registry.Position(morph.Start.Name, phase)
+		end := p.registry.Position(morph.End.Name, phase)
+		return t.SpacePoint{
+			X: start.X + (end.X-start.X)*morph.Alpha,
+			Y: start.Y + (end.Y-start.Y)*morph.Alpha,
+			Z: start.Z + (end.Z-start.Z)*morph.Alpha,
+		}
 	case morph.Start.Active():
 		return p.registry.Position(morph.Start.Name, phase)
 	default:

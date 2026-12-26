@@ -51,7 +51,7 @@ Accepted options are:
 - `@music NAME [PATH-OR-URL]`;
 - `@waveform NAME POINT POINT [POINT ...]`;
 - `@transition NAME POINT POINT [POINT ...]`;
-- `@space NAME X Y X Y [X Y ...]`;
+- `@space NAME X Y Z X Y Z [X Y Z ...]`;
 - `@extends PATH-OR-URL`.
 
 Check:
@@ -164,7 +164,7 @@ Check:
 - effect values are non-negative;
 - `smooth` appears only on noise and before any effect;
 - effect is followed by its value, `intensity`, then an optional `space`, then amplitude;
-- `space NAME speed VALUE` appears at most once, immediately before `amplitude`, on any track type; `speed` is `0` through `100`; `NAME` is `halo`, `wings`, `tunnel`, `sweep`, or a declared `@space`;
+- `space NAME speed VALUE` appears at most once, immediately before `amplitude`, on any track type; `speed` is `0` through `100`; `NAME` is `orbit`, `spiral`, `eight`, `zen`, or a declared `@space`;
 - `@space` has 2 through 256 complete `x y` pairs, each value `-100` through `100`, and a unique name that is not built-in in any letter case;
 - external resource names match declarations.
 - custom points are interpreted as evenly spaced bipolar values (`0 -> -1`, `50 -> 0`, `100 -> +1`) with circular linear interpolation;
@@ -179,9 +179,10 @@ Check:
 
 Spatial movement:
 
-- `space` moves the track's mid `(L+R)/2` with HRTF and keeps its side `(L-R)/2` on its own ears, so `binaural`, `pan`, and `shift` keep their stereo character. Do not warn that `space` removes a binaural beat. Note only that at the sides the far ear's carrier separation drops to about 11 dB, so a binaural `space` track that dwells at one side for long reads slightly more acoustic there;
+- `space` moves the track's mid `(L+R)/2` with HRTF and keeps its side `(L-R)/2` on its own ears, so `binaural`, `pan`, and `shift` keep their stereo character. Do not warn that `space` removes a binaural beat. Note only that at the sides the far ear's carrier separation drops to about 8 dB, so a binaural `space` track that dwells at one side for long reads slightly more acoustic there;
 - high `speed` (roughly above `75`, faster than a cycle every ~4.6 seconds) over long periods can feel busy or fatiguing; slow values (up to about `40`, roughly 100 seconds per cycle or slower) suit sustained sessions;
 - several tracks on the same path and speed move together and can read as one object; review whether that is intended or whether paths, speeds, or start states should differ;
+- warn when full-scale bright material (for example `noise white` above about amplitude `70`) uses `space`, because filtering can raise peaks into clipping;
 - `space` changes between periods of the same track ramp with the period transition; only track type or source changes crossfade.
 
 Do not invent unsupported codecs, effects, source types, or implied parameters.
@@ -245,8 +246,8 @@ Check:
 - Ambiance loops and may expose MP3 padding at loop points.
 - A source/effect mismatch crossfades instead of interpolating parameters.
 - Amplitude is a control percentage, not dB SPL.
-- `space` changes level with distance: `amplitude` is reached only at `0 0`, edge positions are about 6 dB quieter, so a `halo` track sounds quieter than the same track without `space`, and paths through the centre swell as they pass.
-- Front/back movement (`tunnel`, or custom paths along `y`) is a weak cue on headphones, especially on low pure tones; flag `tunnel` on a low tone as likely to be heard mainly as a level swell.
+- `space` changes level with distance: `amplitude` is reached only at `0 0 0`, edge positions play about 6 dB lower with more room reflections, and paths through the centre swell as they pass. Check that the perceived balance still fits the mix;
+- Front/back and height movement (custom paths along `y` or `z`, or `spiral`) are weaker cues than left/right on headphones, especially on pure low tones; broadband material reads more clearly. Report a front/back-only or height-only path on a low tone as a likely weak effect, not an error;
 - A spatialized `binaural` track is valid but no longer delivers separate carriers to each ear.
 - Compatible waveform changes, including custom-to-built-in changes, morph by phase-aligned table interpolation rather than boundary crossfade.
 - A syntactically valid combination can still be dense, masked, abrupt, or artistically incoherent.

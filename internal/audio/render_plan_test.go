@@ -355,18 +355,18 @@ func assertAlmostEqual(ts *testing.T, got, want, tolerance float64) {
 }
 
 func TestRenderPlanCueRampsSpace(ts *testing.T) {
-	halo := t.Space{Name: t.SpaceHalo, Speed: 10}
-	sweep := t.Space{Name: t.SpaceSweep, Speed: 50}
+	orbit := t.Space{Name: t.SpaceOrbit, Speed: 10}
+	zen := t.Space{Name: t.SpaceZen, Speed: 50}
 	tests := []struct {
 		name      string
 		start     t.Space
 		end       t.Space
 		wantSpeed float64
 	}{
-		{name: "path to path", start: halo, end: sweep, wantSpeed: 10},
-		{name: "path to none", start: halo, end: t.Space{}, wantSpeed: 10},
-		{name: "none to path", start: t.Space{}, end: sweep, wantSpeed: 0},
-		{name: "same path speed ramp", start: halo, end: t.Space{Name: t.SpaceHalo, Speed: 30}, wantSpeed: 20},
+		{name: "path to path", start: orbit, end: zen, wantSpeed: 10},
+		{name: "path to none", start: orbit, end: t.Space{}, wantSpeed: 10},
+		{name: "none to path", start: t.Space{}, end: zen, wantSpeed: 0},
+		{name: "same path speed ramp", start: orbit, end: t.Space{Name: t.SpaceOrbit, Speed: 30}, wantSpeed: 20},
 	}
 
 	for _, test := range tests {
@@ -393,11 +393,11 @@ func TestRenderPlanCrossfadeSidesKeepTheirSpace(ts *testing.T) {
 	end.Time = 10000
 	period.TrackStart[0] = t.Track{Type: t.TrackPinkNoise, Amplitude: t.AmplitudePercentToRaw(10)}
 	period.TrackEnd[0] = period.TrackStart[0]
-	period.CrossfadeOut[0] = t.TrackCrossfade{Active: true, Track: t.Track{Type: t.TrackPinkNoise, Amplitude: t.AmplitudePercentToRaw(10), Space: t.Space{Name: t.SpaceTunnel, Speed: 30}}}
+	period.CrossfadeOut[0] = t.TrackCrossfade{Active: true, Track: t.Track{Type: t.TrackPinkNoise, Amplitude: t.AmplitudePercentToRaw(10), Space: t.Space{Name: t.SpaceSpiral, Speed: 30}}}
 
 	channel := compileRenderPlan([]t.Period{period, end}, 44100).cue(0, 9900).Channels[0]
-	want := t.Space{Name: t.SpaceTunnel, Speed: 30}
+	want := t.Space{Name: t.SpaceSpiral, Speed: 30}
 	if channel.SpaceStart != want || channel.SpaceEnd != want || channel.SpaceAlpha != 0 {
-		ts.Fatalf("expected fixed tunnel space on crossfade side, got %+v -> %+v at %f", channel.SpaceStart, channel.SpaceEnd, channel.SpaceAlpha)
+		ts.Fatalf("expected fixed spiral space on crossfade side, got %+v -> %+v at %f", channel.SpaceStart, channel.SpaceEnd, channel.SpaceAlpha)
 	}
 }

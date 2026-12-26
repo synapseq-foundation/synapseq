@@ -50,7 +50,7 @@ type transitionOption struct {
 	points []float64
 }
 
-// spaceOption holds one custom spatial path as alternating x y points.
+// spaceOption holds one custom spatial path as consecutive x y z points.
 type spaceOption struct {
 	name   string
 	points []float64

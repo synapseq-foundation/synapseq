@@ -349,7 +349,7 @@ func validateSpaceReference(space t.Space, span diag.Span, definitions []t.Space
 		return nil
 	}
 	name := space.Name
-	if slices.Contains([]t.SpaceName{t.SpaceHalo, t.SpaceWings, t.SpaceTunnel, t.SpaceSweep}, name) {
+	if slices.Contains([]t.SpaceName{t.SpaceOrbit, t.SpaceSpiral, t.SpaceEight, t.SpaceZen}, name) {
 		return nil
 	}
 

@@ -13,7 +13,7 @@ import (
 
 // Registry holds the built-in and document-defined spatial paths for one render.
 type Registry struct {
-	paths map[t.SpaceName][]t.SpacePoint
+	paths map[t.SpaceName]*path
 	hrir  *hrirSet
 }
 
@@ -28,9 +28,9 @@ func Compile(definitions []t.SpaceDefinition, sampleRate int) (*Registry, error)
 		return nil, err
 	}
 
-	registry := &Registry{paths: map[t.SpaceName][]t.SpacePoint{}, hrir: hrir}
+	registry := &Registry{paths: map[t.SpaceName]*path{}, hrir: hrir}
 	for _, definition := range t.BuiltinSpaceDefinitions() {
-		registry.paths[definition.Name] = definition.Points
+		registry.paths[definition.Name] = newPath(definition.Points)
 	}
 
 	for _, definition := range definitions {
@@ -41,11 +41,11 @@ func Compile(definitions []t.SpaceDefinition, sampleRate int) (*Registry, error)
 			return nil, fmt.Errorf("space %q must contain between %d and %d points", definition.Name, t.MinSpacePoints, t.MaxSpacePoints)
 		}
 		for _, point := range definition.Points {
-			if !validCoordinate(point.X) || !validCoordinate(point.Y) {
+			if !validCoordinate(point.X) || !validCoordinate(point.Y) || !validCoordinate(point.Z) {
 				return nil, fmt.Errorf("space %q contains an invalid normalized point", definition.Name)
 			}
 		}
-		registry.paths[definition.Name] = append([]t.SpacePoint{}, definition.Points...)
+		registry.paths[definition.Name] = newPath(definition.Points)
 	}
 
 	return registry, nil

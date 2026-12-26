@@ -62,7 +62,7 @@ func TestJSONSerializesLoadedSequence(ts *testing.T) {
 		Comments:    []string{},
 		Waveforms:   []t.WaveformDefinition{{Name: "pulse", Points: []float64{-1, 0, 1}}},
 		Transitions: []t.TransitionDefinition{{Name: "soft-land", Points: []float64{0, 0.2, 1}}},
-		Spaces:      []t.SpaceDefinition{{Name: "drift", Points: []t.SpacePoint{{X: -1, Y: 0}, {X: 0.5, Y: 1}}}},
+		Spaces:      []t.SpaceDefinition{{Name: "drift", Points: []t.SpacePoint{{X: -1, Y: 0, Z: 0.25}, {X: 0.5, Y: 1, Z: -1}}}},
 		Options: &t.SequenceOptions{
 			SampleRate: 44100,
 			Volume:     100,
@@ -122,7 +122,7 @@ func TestJSONSerializesLoadedSequence(ts *testing.T) {
 		ts.Fatalf("expected one custom space, got %d", len(spaces))
 	}
 	space := spaces[0].(map[string]any)
-	if space["name"] != "drift" || !slices.Equal(space["points"].([]any), []any{float64(-100), float64(0), float64(50), float64(100)}) {
+	if space["name"] != "drift" || !slices.Equal(space["points"].([]any), []any{float64(-100), float64(0), float64(25), float64(50), float64(100), float64(-100)}) {
 		ts.Fatalf("unexpected custom space JSON: %#v", space)
 	}
 

@@ -71,10 +71,10 @@ var syntaxKeywords = map[string]struct{}{
 	t.KeywordFrom:                               {},
 	t.KeywordAs:                                 {},
 	t.KeywordTemplate:                           {},
-	t.KeywordSpaceHalo:                          {},
-	t.KeywordSpaceWings:                         {},
-	t.KeywordSpaceTunnel:                        {},
-	t.KeywordSpaceSweep:                         {},
+	t.KeywordSpaceOrbit:                         {},
+	t.KeywordSpaceSpiral:                        {},
+	t.KeywordSpaceEight:                         {},
+	t.KeywordSpaceZen:                           {},
 }
 
 var syntaxParameters = map[string]struct{}{
