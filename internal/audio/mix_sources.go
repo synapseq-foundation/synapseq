@@ -20,9 +20,7 @@ func (r *AudioRenderer) mixPureTone(ch int, channel *t.Channel, signal *channelS
 
 func (r *AudioRenderer) mixBinauralBeat(ch int, channel *t.Channel, signal *channelSignalState) stereoSample {
 	source := src.NewBinaural(signal.sourceSignal())
-	inc0, inc1 := r.effectProcessor.ApplyDopplerPair(channel, signal.effect, signal.increment[0], signal.increment[1])
-	channel.Offset[0] = advancePhase(channel.Offset[0], inc0)
-	channel.Offset[1] = advancePhase(channel.Offset[1], inc1)
+	r.advanceVoices(channel, signal, 2)
 
 	left, right := source.Sample(r.effectProcessor, channel.Offset[0], channel.Offset[1])
 	return r.applyEffectToStereo(ch, channel, signal, left, right)
@@ -30,13 +28,32 @@ func (r *AudioRenderer) mixBinauralBeat(ch int, channel *t.Channel, signal *chan
 
 func (r *AudioRenderer) mixMonauralBeat(ch int, channel *t.Channel, signal *channelSignalState) stereoSample {
 	source := src.NewMonaural(signal.sourceSignal())
-	inc0, inc1 := r.effectProcessor.ApplyDopplerPair(channel, signal.effect, signal.increment[0], signal.increment[1])
-	channel.Offset[0] = advancePhase(channel.Offset[0], inc0)
-	channel.Offset[1] = advancePhase(channel.Offset[1], inc1)
+	r.advanceVoices(channel, signal, 2)
 
 	mixed := source.Sample(r.effectProcessor, channel.Offset[0], channel.Offset[1])
 
 	return r.applyEffectToMono(ch, channel, signal, mixed)
+}
+
+func (r *AudioRenderer) mixHarmonicBox(ch int, channel *t.Channel, signal *channelSignalState) stereoSample {
+	source := src.NewHarmonicBox(signal.sourceSignal())
+	r.advanceVoices(channel, signal, 4)
+
+	left, right := source.Sample(r.effectProcessor, channel.Offset)
+	return r.applyEffectToStereo(ch, channel, signal, left, right)
+}
+
+// advanceVoices advances the first voices oscillator phases with one shared
+// Doppler factor. Without Doppler it skips the scaling on this hot path.
+func (r *AudioRenderer) advanceVoices(channel *t.Channel, signal *channelSignalState, voices int) {
+	increments := &signal.increment
+	if signal.effect.Type == t.EffectDoppler {
+		scaled := r.effectProcessor.ApplyDopplerIncrements(channel, signal.effect, signal.increment)
+		increments = &scaled
+	}
+	for voice := range voices {
+		channel.Offset[voice] = advancePhase(channel.Offset[voice], increments[voice])
+	}
 }
 
 func (r *AudioRenderer) mixIsochronicBeat(ch int, channel *t.Channel, signal *channelSignalState) stereoSample {

@@ -131,7 +131,7 @@ The root package owns `AudioRenderer` and the main rendering loop. Supporting re
 - `audio/ambiance` for ambiance-specific policy around external audio: looped playback, ambiance file loading, and source-scoped runtime behavior. WAV is preferred for loopable ambiance; MP3 is supported but may contain codec delay or padding that creates loop gaps;
 - `audio/music` for music-specific policy around external audio: finite playback, music file loading, and channel-scoped runtime behavior. Music does not loop automatically and prefers MP3 before WAV during local path resolution;
 - `audio/effects` for panning, modulation, doppler, mono-derived frequency shifting, waveform morph, and effect runtime helpers;
-- `audio/sources` for compiled source evaluators such as pure tone, binaural, monaural, isochronic, noise, ambiance, and music;
+- `audio/sources` for compiled source evaluators such as pure tone, binaural, monaural, harmonic box, isochronic, noise, ambiance, and music;
 - `audio/sync` for temporal synchronization and per-period updates;
 - `audio/wavetable` for built-in table generation, custom point interpolation, and dense rendering IDs;
 - `audio/output` and `audio/pcm` for output encoding;
@@ -335,6 +335,7 @@ Today, that migration lives in the `internal/audio/sources` subpackage:
 - pure tone rendering uses a dedicated `pureToneSource`;
 - binaural rendering uses a dedicated `binauralBeatSource`;
 - monaural rendering uses a dedicated `monauralBeatSource`;
+- Harmonic Box X rendering uses a dedicated `HarmonicBox` source over four oscillator phases;
 - isochronic rendering uses a dedicated `isochronicBeatSource`;
 - noise rendering uses a dedicated `noiseSource`;
 - ambiance and music rendering use the prepared external-audio source path;

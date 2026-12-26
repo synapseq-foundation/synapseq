@@ -20,7 +20,7 @@ type channelSignalState struct {
 	waveform    efx.WaveformMorph
 	space       space.Morph
 	amplitude   [2]int
-	increment   [2]int
+	increment   [4]int
 }
 
 func (r *AudioRenderer) applyCueSignalState(cue audiosync.Cue) {

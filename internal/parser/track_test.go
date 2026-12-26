@@ -98,6 +98,8 @@ func TestParseTrack_Tones(ts *testing.T) {
 		{"tone 300 effect shift 10 intensity 25 amplitude 20", ParsedTrackDeclaration{Type: t.TrackPureTone, Carrier: 300, EffectType: t.EffectShift, EffectValue: 10, EffectIntensityPercent: 25, AmplitudePercent: 20, Waveform: t.WaveformSine}},
 		{"tone 300 binaural 8 effect shift 4 intensity 20 amplitude 20", ParsedTrackDeclaration{Type: t.TrackBinauralBeat, Carrier: 300, Resonance: 8, EffectType: t.EffectShift, EffectValue: 4, EffectIntensityPercent: 20, AmplitudePercent: 20, Waveform: t.WaveformSine}},
 		{"tone 300 monaural 8 effect shift 4 intensity 20 amplitude 20", ParsedTrackDeclaration{Type: t.TrackMonauralBeat, Carrier: 300, Resonance: 8, EffectType: t.EffectShift, EffectValue: 4, EffectIntensityPercent: 20, AmplitudePercent: 20, Waveform: t.WaveformSine}},
+		{"tone 300 box 10 amplitude 15", ParsedTrackDeclaration{Type: t.TrackHarmonicBox, Carrier: 300, Resonance: 10, AmplitudePercent: 15, Waveform: t.WaveformSine}},
+		{"tone 300 box 8 effect pan 0.5 intensity 40 amplitude 20", ParsedTrackDeclaration{Type: t.TrackHarmonicBox, Carrier: 300, Resonance: 8, EffectType: t.EffectPan, EffectValue: 0.5, EffectIntensityPercent: 40, AmplitudePercent: 20, Waveform: t.WaveformSine}},
 		{"tone 300 isochronic 8 effect shift 4 intensity 20 amplitude 20", ParsedTrackDeclaration{Type: t.TrackIsochronicBeat, Carrier: 300, Resonance: 8, EffectType: t.EffectShift, EffectValue: 4, EffectIntensityPercent: 20, AmplitudePercent: 20, Waveform: t.WaveformSine}},
 	}
 
@@ -356,6 +358,8 @@ func TestParseTrack_Music(ts *testing.T) {
 func TestParseTrack_Errors(ts *testing.T) {
 	tests := []string{
 		"  tone 300 binaural amplitude 10",
+		"  tone 300 box amplitude 10",
+		"  tone 300 box left-right 10 amplitude 10",
 		"  tone 300 unknown 10 amplitude 10",
 		"  noise white amplitude",
 		"  tone 300 amplitude left 10",

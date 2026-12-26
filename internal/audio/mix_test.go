@@ -26,7 +26,7 @@ func TestAudioRendererMix_PureToneFirstSampleAndPhaseAdvance(ts *testing.T) {
 		WaveformEnd:   int(wt.SquareID),
 		Type:          t.TrackPureTone,
 		Amplitude:     [2]int{4096, 4096},
-		Increment:     [2]int{t.PhasePrecision, 0},
+		Increment:     [4]int{t.PhasePrecision, 0},
 	}
 
 	samples := renderer.mix(make([]int, t.BufferSize*audioChannels))
@@ -59,7 +59,7 @@ func TestAudioRendererMix_PanEffectRoutesMonoSignal(ts *testing.T) {
 		WaveformEnd:   int(wt.SquareID),
 		Type:          t.TrackPureTone,
 		Amplitude:     [2]int{4096, 4096},
-		Increment:     [2]int{t.PhasePrecision, 0},
+		Increment:     [4]int{t.PhasePrecision, 0},
 		Effect: t.EffectState{
 			Increment: int(t.SineTableSize/4) * t.PhasePrecision,
 		},
@@ -95,7 +95,7 @@ func TestAudioRendererMix_ModulationAffectsStereoWithSharedPhase(ts *testing.T) 
 		WaveformEnd:   int(wt.SawtoothID),
 		Type:          t.TrackBinauralBeat,
 		Amplitude:     [2]int{4096, 4096},
-		Increment:     [2]int{t.PhasePrecision, t.PhasePrecision},
+		Increment:     [4]int{t.PhasePrecision, t.PhasePrecision},
 		Effect: t.EffectState{
 			Increment: int(t.SineTableSize/2) * t.PhasePrecision,
 		},
@@ -154,7 +154,7 @@ func TestAudioRendererMix_PureToneMorphsBetweenWaveforms(ts *testing.T) {
 		WaveformAlpha: 0.25,
 		Type:          t.TrackPureTone,
 		Amplitude:     [2]int{4096, 4096},
-		Increment:     [2]int{t.PhasePrecision, 0},
+		Increment:     [4]int{t.PhasePrecision, 0},
 	}
 
 	samples := renderer.mix(make([]int, t.BufferSize*audioChannels))
@@ -181,7 +181,7 @@ func TestAudioRendererMix_AppliesStereoAmplitudeAfterPan(ts *testing.T) {
 		WaveformEnd:   int(wt.SquareID),
 		Type:          t.TrackPureTone,
 		Amplitude:     [2]int{4096, 2048},
-		Increment:     [2]int{t.PhasePrecision, 0},
+		Increment:     [4]int{t.PhasePrecision, 0},
 	}
 
 	samples := renderer.mix(make([]int, t.BufferSize*audioChannels))
@@ -205,12 +205,12 @@ func TestAudioRendererMix_UsesCrossfadeCueAmplitude(ts *testing.T) {
 
 	fullCue := plan.cue(0, 30_000)
 	renderer.applyCueSignalState(fullCue)
-	renderer.channels[0].Offset = [2]int{}
+	renderer.channels[0].Offset = [4]int{}
 	fullSamples := renderer.mix(make([]int, t.BufferSize*audioChannels))
 
 	halfCue := plan.cue(0, 45_000)
 	renderer.applyCueSignalState(halfCue)
-	renderer.channels[0].Offset = [2]int{}
+	renderer.channels[0].Offset = [4]int{}
 	halfSamples := renderer.mix(make([]int, t.BufferSize*audioChannels))
 
 	if absInt(halfSamples[0]) >= absInt(fullSamples[0]) {
@@ -334,12 +334,13 @@ func TestAudioRendererMix_ShiftProcessesGeneratedTrackFamilies(ts *testing.T) {
 	tests := []struct {
 		name      string
 		trackType t.TrackType
-		increment [2]int
+		increment [4]int
 	}{
-		{name: "pure", trackType: t.TrackPureTone, increment: [2]int{frequencyToIncrement(44100, 1000)}},
-		{name: "binaural", trackType: t.TrackBinauralBeat, increment: [2]int{frequencyToIncrement(44100, 1005), frequencyToIncrement(44100, 995)}},
-		{name: "monaural", trackType: t.TrackMonauralBeat, increment: [2]int{frequencyToIncrement(44100, 1005), frequencyToIncrement(44100, 995)}},
-		{name: "isochronic", trackType: t.TrackIsochronicBeat, increment: [2]int{frequencyToIncrement(44100, 1000), frequencyToIncrement(44100, 10)}},
+		{name: "pure", trackType: t.TrackPureTone, increment: [4]int{frequencyToIncrement(44100, 1000)}},
+		{name: "binaural", trackType: t.TrackBinauralBeat, increment: [4]int{frequencyToIncrement(44100, 1005), frequencyToIncrement(44100, 995)}},
+		{name: "monaural", trackType: t.TrackMonauralBeat, increment: [4]int{frequencyToIncrement(44100, 1005), frequencyToIncrement(44100, 995)}},
+		{name: "isochronic", trackType: t.TrackIsochronicBeat, increment: [4]int{frequencyToIncrement(44100, 1000), frequencyToIncrement(44100, 10)}},
+		{name: "box", trackType: t.TrackHarmonicBox, increment: [4]int{frequencyToIncrement(44100, 1005), frequencyToIncrement(44100, 995), frequencyToIncrement(44100, 975), frequencyToIncrement(44100, 985)}},
 		{name: "white noise", trackType: t.TrackWhiteNoise},
 		{name: "pink noise", trackType: t.TrackPinkNoise},
 		{name: "brown noise", trackType: t.TrackBrownNoise},
@@ -385,7 +386,7 @@ func TestAudioRendererMix_UsesOnlyActiveCueChannels(ts *testing.T) {
 		WaveformEnd:   int(wt.SquareID),
 		Type:          t.TrackPureTone,
 		Amplitude:     [2]int{4096, 4096},
-		Increment:     [2]int{t.PhasePrecision, 0},
+		Increment:     [4]int{t.PhasePrecision, 0},
 	}
 	for channel := 1; channel < t.NumberOfChannels; channel++ {
 		renderer.channels[channel] = t.Channel{
@@ -394,7 +395,7 @@ func TestAudioRendererMix_UsesOnlyActiveCueChannels(ts *testing.T) {
 			WaveformEnd:   int(wt.SquareID),
 			Type:          t.TrackPureTone,
 			Amplitude:     [2]int{4096, 4096},
-			Increment:     [2]int{t.PhasePrecision, 0},
+			Increment:     [4]int{t.PhasePrecision, 0},
 		}
 	}
 
@@ -404,7 +405,7 @@ func TestAudioRendererMix_UsesOnlyActiveCueChannels(ts *testing.T) {
 		WaveformStart: wt.SquareID,
 		WaveformEnd:   wt.SquareID,
 		Amplitude:     [2]int{4096, 4096},
-		Increment:     [2]int{t.PhasePrecision, 0},
+		Increment:     [4]int{t.PhasePrecision, 0},
 	}
 	renderer.applyCueSignalState(cue)
 
@@ -412,7 +413,7 @@ func TestAudioRendererMix_UsesOnlyActiveCueChannels(ts *testing.T) {
 	if samples[0] != 32767 || samples[1] != 32767 {
 		ts.Fatalf("unexpected active-channel output: [%d %d]", samples[0], samples[1])
 	}
-	if renderer.channels[1].Offset != [2]int{} {
+	if renderer.channels[1].Offset != [4]int{} {
 		ts.Fatalf("inactive channel phase advanced: %v", renderer.channels[1].Offset)
 	}
 }
@@ -430,4 +431,45 @@ func newMixTestRenderer() *AudioRenderer {
 	}
 
 	return renderer
+}
+
+func TestAudioRendererMix_HarmonicBoxAdvancesFourVoicesAndSplitsChannels(ts *testing.T) {
+	renderer := newMixTestRenderer()
+	a, b, c, d := t.HarmonicBoxFrequencies(300, 10)
+	increment := [4]int{
+		frequencyToIncrement(44100, a),
+		frequencyToIncrement(44100, b),
+		frequencyToIncrement(44100, c),
+		frequencyToIncrement(44100, d),
+	}
+	renderer.channels[0] = t.Channel{
+		Track:         t.Track{Type: t.TrackHarmonicBox, Carrier: 300, Resonance: 10, Waveform: t.WaveformSine},
+		WaveformStart: int(wt.SineID),
+		WaveformEnd:   int(wt.SineID),
+		Type:          t.TrackHarmonicBox,
+		Amplitude:     [2]int{1024, 1024},
+		Increment:     increment,
+	}
+
+	samples := renderer.mix(make([]int, t.BufferSize*audioChannels))
+
+	for voice := range increment {
+		want := (t.BufferSize * increment[voice]) & phaseMask
+		if renderer.channels[0].Offset[voice] != want {
+			ts.Fatalf("voice %d phase: got %d, want %d", voice, renderer.channels[0].Offset[voice], want)
+		}
+	}
+	var silent, diverged = true, false
+	for frame := range t.BufferSize {
+		left, right := samples[frame*2], samples[frame*2+1]
+		if left != 0 || right != 0 {
+			silent = false
+		}
+		if left != right {
+			diverged = true
+		}
+	}
+	if silent || !diverged {
+		ts.Fatalf("expected non-silent stereo output: silent=%v diverged=%v", silent, diverged)
+	}
 }

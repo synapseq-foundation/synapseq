@@ -35,6 +35,8 @@ const (
 	TrackAmbiance
 	// Track is music
 	TrackMusic
+	// Track is a Harmonic Box X tone (two binaural pairs in harmonic formation)
+	TrackHarmonicBox
 )
 
 // String returns the string representation of the TrackType
@@ -62,6 +64,8 @@ func (tr TrackType) String() string {
 		return KeywordAmbiance
 	case TrackMusic:
 		return KeywordMusic
+	case TrackHarmonicBox:
+		return KeywordBox
 	default:
 		return "unknown"
 	}
@@ -150,6 +154,10 @@ func (tr *Track) Validate() error {
 		if tr.Resonance >= 2*tr.Carrier {
 			return fmt.Errorf("binaural beat and monaural beat must be < 2*carrier (carrier - beat/2 must be > 0). Received beat: %.2f, carrier: %.2f", tr.Resonance, tr.Carrier)
 		}
+	case TrackHarmonicBox:
+		if _, _, lowest, _ := HarmonicBoxFrequencies(tr.Carrier, tr.Resonance); lowest <= 0 {
+			return fmt.Errorf("box beat must be < 0.4*carrier (carrier - 2.5*beat must be > 0). Received beat: %.2f, carrier: %.2f", tr.Resonance, tr.Carrier)
+		}
 	case TrackWhiteNoise, TrackPinkNoise, TrackBrownNoise:
 		if tr.NoiseSmooth < 0 || tr.NoiseSmooth > 100 {
 			return fmt.Errorf("noise smooth must be between 0 and 100. Received: %.2f", tr.NoiseSmooth)
@@ -165,7 +173,7 @@ func effectSupportedByTrack(trackType TrackType, effectType EffectType) bool {
 	}
 
 	switch trackType {
-	case TrackPureTone, TrackBinauralBeat, TrackMonauralBeat, TrackIsochronicBeat:
+	case TrackPureTone, TrackBinauralBeat, TrackMonauralBeat, TrackIsochronicBeat, TrackHarmonicBox:
 		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectDoppler || effectType == EffectShift
 	case TrackWhiteNoise, TrackPinkNoise, TrackBrownNoise:
 		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectShift
@@ -194,7 +202,7 @@ func (tr *Track) String() string {
 		} else {
 			return fmt.Sprintf("%s %s %s %.2f %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), KeywordTone, tr.Carrier, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		}
-	case TrackBinauralBeat, TrackMonauralBeat, TrackIsochronicBeat:
+	case TrackBinauralBeat, TrackMonauralBeat, TrackIsochronicBeat, TrackHarmonicBox:
 		if tr.Effect.Type == EffectOff {
 			return fmt.Sprintf("%s %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), KeywordTone, tr.Carrier, tr.toneKindString(), tr.Resonance, tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		} else {
@@ -244,7 +252,7 @@ func (tr *Track) shortStringWithoutSpace() string {
 		} else {
 			return fmt.Sprintf(" (%s:%.2f %s:%.2f %s:%.2f %s:%.2f %s:%.2f)", KeywordTone, tr.Carrier, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		}
-	case TrackBinauralBeat, TrackMonauralBeat, TrackIsochronicBeat:
+	case TrackBinauralBeat, TrackMonauralBeat, TrackIsochronicBeat, TrackHarmonicBox:
 		mode := tr.ToneModifierString()
 		if mode == "" {
 			mode = "none"

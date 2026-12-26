@@ -92,7 +92,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 			return nil, err
 		}
 
-		kind, err := ctx.Line.NextExpectOneOf(t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude)
+		kind, err := ctx.Line.NextExpectOneOf(t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordBox, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude)
 		if err != nil {
 			return nil, err
 		}
@@ -104,13 +104,16 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 			decl.Type = t.TrackMonauralBeat
 		case t.KeywordIsochronic:
 			decl.Type = t.TrackIsochronicBeat
+		case t.KeywordBox:
+			decl.Type = t.TrackHarmonicBox
 		default:
 			decl.Type = t.TrackPureTone
 		}
 
 		if decl.Type == t.TrackBinauralBeat ||
 			decl.Type == t.TrackMonauralBeat ||
-			decl.Type == t.TrackIsochronicBeat {
+			decl.Type == t.TrackIsochronicBeat ||
+			decl.Type == t.TrackHarmonicBox {
 			if decl.Type == t.TrackBinauralBeat {
 				if token, ok := ctx.Line.Peek(); ok && (token == t.KeywordBinauralLeftRight || token == t.KeywordBinauralRightLeft) {
 					ctx.Line.NextToken()

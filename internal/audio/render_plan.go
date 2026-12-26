@@ -275,7 +275,7 @@ type planTrackState struct {
 type compiledSignalState struct {
 	Track      t.Track
 	Amplitude  [2]int
-	Increment  [2]int
+	Increment  [4]int
 	EffectStep int
 }
 
@@ -305,6 +305,15 @@ func compileSignalState(state planTrackState) compiledSignalState {
 		compiled.Amplitude = amplitude
 		compiled.Increment[0] = frequencyToIncrement(state.sampleRate, freqHigh)
 		compiled.Increment[1] = frequencyToIncrement(state.sampleRate, freqLow)
+	case t.TrackHarmonicBox:
+		a, b, c, d := t.HarmonicBoxFrequencies(state.track.Carrier, state.track.Resonance)
+		compiled.Amplitude = amplitude
+		compiled.Increment = [4]int{
+			frequencyToIncrement(state.sampleRate, a),
+			frequencyToIncrement(state.sampleRate, b),
+			frequencyToIncrement(state.sampleRate, c),
+			frequencyToIncrement(state.sampleRate, d),
+		}
 	case t.TrackIsochronicBeat:
 		compiled.Amplitude = amplitude
 		compiled.Increment[0] = frequencyToIncrement(state.sampleRate, state.track.Carrier)

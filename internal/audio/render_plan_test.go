@@ -115,6 +115,25 @@ func TestRenderPlanCueResolvesInterpolatedTrackState(ts *testing.T) {
 	}
 }
 
+func TestRenderPlanCueResolvesHarmonicBoxIncrements(ts *testing.T) {
+	var p0, p1 t.Period
+	p1.Time = 1000
+	p0.TrackStart[0] = t.Track{Type: t.TrackHarmonicBox, Amplitude: t.AmplitudePercentToRaw(15), Carrier: 300, Resonance: 12, Waveform: t.WaveformSine}
+	p0.TrackEnd[0] = t.Track{Type: t.TrackHarmonicBox, Amplitude: t.AmplitudePercentToRaw(15), Carrier: 300, Resonance: 8, Waveform: t.WaveformSine}
+
+	channel := compileRenderPlan([]t.Period{p0, p1}, 44100).cue(0, 500).Channels[0]
+
+	want := [4]int{
+		frequencyToIncrement(44100, 305),
+		frequencyToIncrement(44100, 295),
+		frequencyToIncrement(44100, 275),
+		frequencyToIncrement(44100, 285),
+	}
+	if channel.Increment != want {
+		ts.Fatalf("unexpected harmonic box increments: got %v, want %v", channel.Increment, want)
+	}
+}
+
 func TestRenderPlanPreResolvesCustomWaveforms(ts *testing.T) {
 	registry, err := wt.Compile([]t.WaveformDefinition{{Name: "pulse", Points: []float64{-1, 1}}})
 	if err != nil {

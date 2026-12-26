@@ -57,6 +57,8 @@ const (
 	KeywordMonaural = "monaural"
 	// Represents an isochronic tone
 	KeywordIsochronic = "isochronic"
+	// Represents a Harmonic Box X tone
+	KeywordBox = "box"
 	// Represents a standard isochronic tone
 	KeywordIsochronicStandard = "standard"
 	// Represents a short isochronic tone

@@ -109,6 +109,7 @@ Normal presets must contain tracks, directly or through inheritance. Preset name
   tone 220 binaural left-right 10 amplitude 15
   tone 220 binaural right-left 10 amplitude 15
   tone 220 monaural 10 amplitude 15
+  tone 220 box 10 amplitude 15
   tone 220 isochronic 10 amplitude 15
   tone 220 isochronic standard 10 amplitude 15
   tone 220 isochronic short 10 amplitude 15
@@ -121,13 +122,14 @@ Normal presets must contain tracks, directly or through inheritance. Preset name
 - A pure tone is a generated carrier at the stated frequency.
 - `binaural` sends nearby frequencies to opposite stereo channels; the stated beat is their difference and stereo headphones are the meaningful listening setup.
 - `monaural` mixes nearby frequencies into both channels, producing a physical amplitude beat.
+- `box` is Harmonic Box X: four oscillators, two per ear. For `tone 300 box 10` the left ear hears 305 and 275 Hz, the right ear 295 and 285 Hz. That yields binaural beats at 10 Hz, monaural beats at 30 Hz (left) and 10 Hz (right), and a 20 Hz crossover between ears. The beat must stay below `0.4 * carrier`, and `box` has no channel modifier. It needs stereo headphones.
 - `isochronic` gates a tone on and off at the stated rate, creating a pronounced pulse.
 - Built-in waveforms are `sine` (default), `square`, `triangle`, and `sawtooth`. A custom name may be used after a valid `@waveform` definition.
 - Custom values map `0 -> -1`, `50 -> 0`, and `100 -> +1`. Points are equally spaced and linearly joined around the cycle, including final-to-first interpolation.
-- The waveform shapes pure, binaural, and monaural oscillators. Isochronic tracks use it for both carrier and gate in `standard`/`short`; `wide` uses it only for the carrier. Pan, modulation, and doppler also use it for their motion. Shift still processes the resulting waveform, but its quadrature oscillator is always sine/cosine.
+- The waveform shapes pure, binaural, monaural, and box oscillators. Isochronic tracks use it for both carrier and gate in `standard`/`short`; `wide` uses it only for the carrier. Pan, modulation, and doppler also use it for their motion. Shift still processes the resulting waveform, but its quadrature oscillator is always sine/cosine.
 - Compatible transitions morph normally between any custom or built-in pair while preserving phase. Sharp segments may add harmonics or aliasing; avoid claiming an exact subjective effect.
 
-Carrier and beat values must be non-negative. Binaural and monaural values must remain below twice the carrier so their lower component stays positive.
+Carrier and beat values must be non-negative. Binaural and monaural values must remain below twice the carrier so their lower component stays positive. `box` values must remain below `0.4 * carrier`.
 
 **Binaural modifiers**
 

@@ -57,6 +57,7 @@ var syntaxKeywords = map[string]struct{}{
 	t.KeywordBinaural:                           {},
 	t.KeywordMonaural:                           {},
 	t.KeywordIsochronic:                         {},
+	t.KeywordBox:                                {},
 	t.KeywordNoise:                              {},
 	t.KeywordWhite:                              {},
 	t.KeywordPink:                               {},

@@ -29,7 +29,7 @@ type ChannelCue struct {
 	SpaceEnd      t.Space
 	SpaceAlpha    float64
 	Amplitude     [2]int
-	Increment     [2]int
+	Increment     [4]int
 	EffectStep    int
 	Crossfade     CrossfadeCue
 }
@@ -95,7 +95,7 @@ func (e *Engine) updateAmbianceIndex(ch int, periodIdx int, trackType t.TrackTyp
 
 func (e *Engine) resetRuntimeState(ch int, channel *t.Channel, previousTrackType t.TrackType, previousEffectType t.EffectType, previousSourceName string) {
 	if previousTrackType != channel.Track.Type {
-		channel.Offset = [2]int{}
+		channel.Offset = [4]int{}
 	}
 	channel.Type = channel.Track.Type
 

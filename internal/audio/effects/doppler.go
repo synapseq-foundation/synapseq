@@ -14,9 +14,14 @@ func (p *Processor) ApplyDoppler(channel *t.Channel, effect t.Effect, increment 
 	return int(math.Round(float64(increment) * p.DopplerFactor(channel, effect)))
 }
 
-func (p *Processor) ApplyDopplerPair(channel *t.Channel, effect t.Effect, inc0, inc1 int) (int, int) {
+// ApplyDopplerIncrements scales every oscillator increment of a multi-voice
+// source by one Doppler factor, advancing the Doppler LFO only once.
+func (p *Processor) ApplyDopplerIncrements(channel *t.Channel, effect t.Effect, increments [4]int) [4]int {
 	factor := p.DopplerFactor(channel, effect)
-	return int(math.Round(float64(inc0) * factor)), int(math.Round(float64(inc1) * factor))
+	for index, increment := range increments {
+		increments[index] = int(math.Round(float64(increment) * factor))
+	}
+	return increments
 }
 
 // DopplerFactor advances the Doppler LFO and returns the instantaneous

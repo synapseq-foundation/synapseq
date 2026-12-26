@@ -7,8 +7,9 @@ indented with exactly two spaces, followed by timeline entries. Never put a trac
 Preset names start with a letter and use only letters, digits, underscores, or hyphens.
 
 Use tones as "tone 220 amplitude 12" or "tone 220 binaural 10 amplitude 12". A binaural, monaural,
-or isochronic beat needs a carrier from 100 through 600 and a positive beat value immediately after
-its keyword. Use noise as "noise pink smooth 20 amplitude 8". Keep amplitudes from 0 through 100. Do
+box, or isochronic beat needs a carrier from 100 through 600 and a positive beat value immediately
+after its keyword. Use box only when asked for box or Harmonic Box X, as "tone 300 box 10 amplitude
+12"; its carrier must be more than 2.5 times the beat. Use noise as "noise pink smooth 20 amplitude 8". Keep amplitudes from 0 through 100. Do
 not use external music or ambiance.
 
 Timeline entries are "HH:MM:SS PRESET [steady|ease-in|ease-out|smooth [STEPS]]". Start at 00:00:00,

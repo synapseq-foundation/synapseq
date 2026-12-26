@@ -151,6 +151,19 @@ func (p *Preset) Monaural(beat float64) *Preset {
 	return p
 }
 
+// Box converts the last tone track to a Harmonic Box X beat.
+func (p *Preset) Box(beat float64) *Preset {
+	track := p.lastTrack()
+	if track == nil {
+		return p
+	}
+
+	track.Type = t.TrackHarmonicBox
+	track.ToneModifier = nil
+	track.Resonance = beat
+	return p
+}
+
 // Isochronic converts the last tone track to an isochronic beat.
 func (p *Preset) Isochronic(beat float64) *Preset {
 	track := p.lastTrack()

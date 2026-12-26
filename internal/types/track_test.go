@@ -4,7 +4,10 @@
 
 package types
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestShiftEffectValidation(t *testing.T) {
 	tests := []Track{
@@ -151,5 +154,38 @@ func TestIsochronicModeStrings(t *testing.T) {
 		if got, want := tr.ShortString(), " (tone:220.00 isochronic:10.00 mode:"+keyword+" left:0.00 right:0.00)"; got != want {
 			t.Fatalf("got %q want %q", got, want)
 		}
+	}
+}
+
+func TestHarmonicBoxFrequencies(t *testing.T) {
+	a, b, c, d := HarmonicBoxFrequencies(180, 10)
+	if a != 185 || b != 175 || c != 155 || d != 165 {
+		t.Fatalf("unexpected harmonic box frequencies: got %v %v %v %v, want 185 175 155 165", a, b, c, d)
+	}
+	beats := map[string]float64{"A-B": a - b, "D-C": d - c, "A-C": a - c, "B-D": b - d, "A-D": a - d, "B-C": b - c}
+	want := map[string]float64{"A-B": 10, "D-C": 10, "A-C": 30, "B-D": 10, "A-D": 20, "B-C": 20}
+	for name, beat := range beats {
+		if beat != want[name] {
+			t.Fatalf("unexpected %s beat: got %v, want %v", name, beat, want[name])
+		}
+	}
+}
+
+func TestHarmonicBoxValidation(t *testing.T) {
+	valid := Track{Type: TrackHarmonicBox, Carrier: 300, Resonance: 10, Effect: Effect{Type: EffectDoppler, Value: 1, Intensity: 0.5}}
+	if err := valid.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tr := range []Track{
+		{Type: TrackHarmonicBox, Carrier: 100, Resonance: 40},
+		{Type: TrackHarmonicBox, Carrier: 100, Resonance: 50},
+		{Type: TrackHarmonicBox, Carrier: 300, Resonance: 10, ToneModifier: BinauralModifier{}},
+	} {
+		if tr.Validate() == nil {
+			t.Fatalf("invalid harmonic box accepted: %+v", tr)
+		}
+	}
+	if got := valid.String(); !strings.Contains(got, "tone 300.00 box 10.00") {
+		t.Fatalf("unexpected harmonic box string: %q", got)
 	}
 }
