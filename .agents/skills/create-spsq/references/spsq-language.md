@@ -189,19 +189,19 @@ For `pan`, intensity is the dry/wet percentage: `0` preserves the original stere
 @space drift -100 0 0 100 100 0 0 -100
 
 focus
-  tone 300 binaural 10 effect modulation 10 intensity 40 space halo speed 3.5 amplitude 25
-  noise pink smooth 20 space drift speed 40 amplitude 4.5
-  ambiance rain space sweep speed 10 amplitude 20
-  music bed space tunnel speed 5 amplitude 15
+  tone 300 binaural 10 effect modulation 10 intensity 40 space halo speed 40 amplitude 25
+  noise pink smooth 20 space drift speed 62 amplitude 4.5
+  ambiance rain space sweep speed 45 amplitude 20
+  music bed space tunnel speed 41 amplitude 15
 ```
 
 `space NAME speed VALUE` is optional on every track type (tone, noise, ambiance, music) and always comes immediately before `amplitude`, after any `smooth` or `effect ... intensity ...`. It moves the track along a closed path around the listener with HRTF rendering (MIT KEMAR, horizontal plane; no elevation).
 
 - Built-in paths: `halo` (circle around the head), `wings` (figure eight), `tunnel` (back to front and back), `sweep` (left to right and back).
 - `@space NAME x y x y ...` declares a custom path. `x` is `-100` (left) to `100` (right), `y` is `-100` (behind) to `100` (in front), and `0 0` is the centre of the head. Values come in pairs, 2 through 256 points, and the last point joins the first.
-- `speed` is `0` through `100` on an exponential scale: `0` is one cycle per 120 seconds, `50` about one cycle per 7.7 seconds, `100` two cycles per second. Slow values (roughly `0`-`30`) suit long sessions.
+- `speed` is `0` through `100` on an exponential scale: `0` is one cycle per hour, `25` about every 6.5 minutes, `50` about every 42 seconds, `75` about every 4.6 seconds, `100` two cycles per second; for a cycle every `T` seconds use `speed = 100 * ln(3600 / T) / ln(7200)` (about `38` for two minutes, `28` for five minutes). Values up to about `40` (roughly 100 seconds per cycle or slower) suit long sessions.
 - Distance changes level: `amplitude` is the level at the centre of the head (`0 0`), and the path edge (distance 100) is 6 dB quieter, so `halo` and `wings` points at the edge play about 6 dB below `amplitude` and paths through the centre swell as they pass. Sources behind the listener are also slightly darker and sources in front slightly brighter, which strengthens the front/back cue. Front/back remains weaker than left/right, and weakest on low pure tones; prefer noise, ambiance, or music for `tunnel`.
-- HRTF treats the track as a single point source, so the track is summed to mono before placement. On `binaural` tracks both carriers then reach both ears and the beat becomes acoustic (monaural-like) instead of binaural. On `pan` and `shift` effects the stereo movement is mostly lost. `modulation` and `doppler` are unaffected. These combinations are accepted, not rejected.
+- HRTF models a single point source, so the track's mid `(L+R)/2` is the moving point source and its side `(L-R)/2` stays on its own ears, scaled by distance. A spatialized `binaural` track keeps its beat: each ear still hears mainly its own carrier (at least about 11 dB above the other at the sides, 20-30 dB in front and behind) while the shared part moves. `pan` and `shift` keep their stereo movement on top of the moving source; `modulation` and `doppler` are unaffected.
 - Between periods of the same track, `space` ramps like `waveform` (following the transition and steps): path to path blends positions, path to none glides the source into the centre of the head and back to the original signal, none to path glides out from the centre, and `speed` interpolates. A track type or source change still uses the boundary crossfade, each side keeping its own `space`. `silence` inherits the neighbouring `space`.
 - Track overrides (`track N ...`) cannot change `space`; use a direct preset.
 

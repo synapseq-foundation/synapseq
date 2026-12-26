@@ -78,11 +78,11 @@ Effects:
 - `modulation` varies amplitude;
 - `doppler` adds pitch motion to tone tracks and subtle stereo-preserving playback-speed motion to ambiance and music tracks; it is not available on noise.
 - `shift` gives any supported source opposing frequency offsets from a mono-derived wet signal.
-- `space` places a mono sum of the track on a path around the listener with HRTF cues (interaural time, level, and spectral shape).
+- `space` moves the track's mid signal on a path around the listener with HRTF cues (interaural time, level, and spectral shape) and keeps its side signal on its own ears.
 
 Multiple simultaneous pan movements can occupy the stereo field. Multiple modulation effects can make the mix breathe or pulse competitively. Doppler plus carrier/beat interpolation can create compound pitch motion. High shift intensity can add components to tones, reduce an existing stereo image, decorrelate noise, and color complex material; multiple shifted tracks can make the spectrum and stereo field less stable.
 
-Spatial movement is most convincing on broadband material (noise, ambiance, music) and less so on pure low tones, whose HRTF cues are weak. Left/right motion is the strongest cue; front/back motion relies on subtle brightness changes plus the distance swell, and on low tones it is heard mostly as a level change. One or two moving layers over a stable, unmoved anchor usually reads more clearly than every track moving. Fast paths draw attention; slow paths recede. Because `space` sums to mono, it replaces the stereo identity of binaural pairs and pan or shift motion on that track.
+Spatial movement is most convincing on broadband material (noise, ambiance, music) and less so on pure low tones, whose HRTF cues are weak. Left/right motion is the strongest cue; front/back motion relies on subtle brightness changes plus the distance swell, and on low tones it is heard mostly as a level change. One or two moving layers over a stable, unmoved anchor usually reads more clearly than every track moving. Fast paths draw attention; slow paths recede. Binaural pairs and pan or shift motion keep their stereo identity under `space`; the shared part of the signal is what moves.
 
 Do not report simultaneous effects as wrong. Explain the likely complexity and whether a stable anchor remains.
 

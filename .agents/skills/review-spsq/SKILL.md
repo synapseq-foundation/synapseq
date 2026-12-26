@@ -114,7 +114,7 @@ A commented line resembling an option, such as `# @volume 60`, is not automatica
 
 ## Review sound and timeline responsibly
 
-Assess simultaneous tracks, nearby carriers, multiple beat methods, left/right amplitudes and their post-effect balance, noise density, competing movement effects, waveform character, including its effect on Doppler pitch or external playback-speed motion, shift intensity, added spectral components, noise decorrelation and stereo-image reduction, `space` paths and speeds (including binaural, pan, or shift tracks summed to mono), masking, contrast, abrupt changes, long static phases, entrances, development, landing, and final fade.
+Assess simultaneous tracks, nearby carriers, multiple beat methods, left/right amplitudes and their post-effect balance, noise density, competing movement effects, waveform character, including its effect on Doppler pitch or external playback-speed motion, shift intensity, added spectral components, noise decorrelation and stereo-image reduction, `space` paths and speeds (the moving mid and the side kept on its ears), masking, contrast, abrupt changes, long static phases, entrances, development, landing, and final fade.
 
 Do not:
 

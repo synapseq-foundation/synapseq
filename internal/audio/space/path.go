@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	minSpeedHz = 1.0 / 120.0 // speed 0: one cycle every two minutes
-	maxSpeedHz = 2.0         // speed 100: two cycles per second
+	minSpeedHz = 1.0 / 3600.0 // speed 0: one cycle every hour
+	maxSpeedHz = 2.0          // speed 100: two cycles per second
 )
 
 // SpeedToHz maps the source-language speed percentage to path cycles per second.
