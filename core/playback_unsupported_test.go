@@ -17,6 +17,9 @@ func TestPlayUnsupportedWithoutPlayableTag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := loaded.StartPlayback(context.Background()); !errors.Is(err, errPlaybackUnsupported) {
+		t.Fatalf("StartPlayback: expected unsupported playback error, got %v", err)
+	}
 	if err := loaded.Play(context.Background()); !errors.Is(err, errPlaybackUnsupported) {
 		t.Fatalf("expected unsupported playback error, got %v", err)
 	}

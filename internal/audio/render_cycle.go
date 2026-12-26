@@ -34,7 +34,8 @@ func newRenderRuntime(renderer *AudioRenderer, consume func(samples []int) error
 
 	if renderer.StatusOutput != nil {
 		if renderer.Progress {
-			runtime.progress = audiostatus.NewProgress(renderer.StatusOutput, renderer.Colors, durationMs(renderer.periods), runtime.totalFrames, renderer.periods)
+			runtime.progress = audiostatus.NewProgress(renderer.StatusOutput, renderer.Colors, durationMs(renderer.periods), runtime.totalFrames, renderer.periods, renderer.PlaybackControls)
+			renderer.attachProgress(runtime.progress)
 		} else {
 			runtime.status = audiostatus.NewReporter(renderer.StatusOutput, renderer.Colors)
 		}

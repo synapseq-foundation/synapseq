@@ -16,7 +16,7 @@ import (
 )
 
 func TestProgressLayout(t *testing.T) {
-	p := NewProgress(nil, false, 600000, 100, nil)
+	p := NewProgress(nil, false, 600000, 100, nil, NoPlaybackControls)
 	for _, width := range []int{80, 48, 25, 12, 3, 1, 0} {
 		line := p.line(40, 240000, width)
 		if utf8.RuneCountInString(line) > width {
@@ -38,7 +38,7 @@ func TestProgressLayout(t *testing.T) {
 func TestProgressLifecycle(t *testing.T) {
 	for _, success := range []bool{true, false} {
 		var out bytes.Buffer
-		p := NewProgress(&out, true, 1000, 100, nil)
+		p := NewProgress(&out, true, 1000, 100, nil, NoPlaybackControls)
 		p.Start()
 		p.Update(50)
 		p.Finish(100, success)
@@ -51,7 +51,7 @@ func TestProgressLifecycle(t *testing.T) {
 		}
 	}
 	var out bytes.Buffer
-	p := NewProgress(&out, false, 0, 0, nil)
+	p := NewProgress(&out, false, 0, 0, nil, NoPlaybackControls)
 	p.Start()
 	p.Finish(0, true)
 	if !strings.Contains(out.String(), "100%") {
@@ -61,7 +61,7 @@ func TestProgressLifecycle(t *testing.T) {
 
 func TestProgressThrottleAndResize(t *testing.T) {
 	var out bytes.Buffer
-	p := NewProgress(&out, false, 1000, 100, nil)
+	p := NewProgress(&out, false, 1000, 100, nil, NoPlaybackControls)
 	now := time.Unix(1, 0)
 	width := 80
 	p.now = func() time.Time { return now }
@@ -89,14 +89,14 @@ func TestProgressThrottleAndResize(t *testing.T) {
 func TestProgressDumbTerminal(t *testing.T) {
 	t.Setenv("TERM", "dumb")
 	var out bytes.Buffer
-	p := NewProgress(&out, true, 1000, 100, nil)
+	p := NewProgress(&out, true, 1000, 100, nil, NoPlaybackControls)
 	if p.terminal {
 		t.Fatal("dumb terminal animated")
 	}
 }
 
 func TestProgressContainerGeometry(tst *testing.T) {
-	p := NewProgress(nil, false, 600000, 100, []t.Period{{PresetName: "focus-start"}, {Time: 300000, PresetName: "focus-deep"}, {Time: 600000, PresetName: "silence"}})
+	p := NewProgress(nil, false, 600000, 100, []t.Period{{PresetName: "focus-start"}, {Time: 300000, PresetName: "focus-deep"}, {Time: 600000, PresetName: "silence"}}, NoPlaybackControls)
 	for _, tc := range []struct{ width, height, rows int }{
 		{80, 24, 3}, {40, 5, 3}, {80, 4, 1}, {39, 24, 2}, {20, 7, 2}, {19, 24, 1}, {80, 6, 3}, {1, 1, 1},
 	} {
@@ -136,7 +136,7 @@ func TestProgressContainerGeometry(tst *testing.T) {
 func TestProgressPresetTimeline(tst *testing.T) {
 	p := NewProgress(nil, false, 3000, 300, []t.Period{
 		{Time: 0, PresetName: "start"}, {Time: 1000, PresetName: "start"}, {Time: 2000, PresetName: "deep"}, {Time: 3000, PresetName: "silence"},
-	})
+	}, NoPlaybackControls)
 	for _, tc := range []struct {
 		ms       int
 		complete bool
@@ -167,7 +167,7 @@ func TestProgressPresetTimeline(tst *testing.T) {
 }
 
 func TestProgressContainerColors(tst *testing.T) {
-	p := NewProgress(nil, true, 1000, 100, []t.Period{{PresetName: "a"}, {Time: 1000, PresetName: "b"}})
+	p := NewProgress(nil, true, 1000, 100, []t.Period{{PresetName: "a"}, {Time: 1000, PresetName: "b"}}, NoPlaybackControls)
 	colored := p.layout(40, 400, 80, 24)
 	p.colors = false
 	plain := p.layout(40, 400, 80, 24)
@@ -181,7 +181,7 @@ func TestProgressContainerColors(tst *testing.T) {
 
 func TestProgressClearsPreviousRegion(tst *testing.T) {
 	var out bytes.Buffer
-	p := NewProgress(&out, false, 3000, 300, []t.Period{{PresetName: "a"}, {Time: 3000, PresetName: "final"}})
+	p := NewProgress(&out, false, 3000, 300, []t.Period{{PresetName: "a"}, {Time: 3000, PresetName: "final"}}, NoPlaybackControls)
 	width, height := 80, 24
 	p.terminal = true
 	p.size = func() (int, int) { return width, height }
@@ -210,5 +210,84 @@ func TestProgressClearsPreviousRegion(tst *testing.T) {
 	}
 	if strings.HasPrefix(out.String(), "\n") {
 		tst.Fatal("repeated top margin")
+	}
+}
+
+func TestProgressPausedTitle(tst *testing.T) {
+	var out bytes.Buffer
+	p := NewProgress(&out, false, 3000, 300, []t.Period{{PresetName: "alpha"}, {Time: 3000, PresetName: "beta"}}, NoPlaybackControls)
+	p.terminal = true
+	p.size = func() (int, int) { return 80, 24 }
+	p.Start()
+	lines := len(p.lastLines)
+
+	out.Reset()
+	p.SetPaused(true)
+	if !strings.Contains(out.String(), "╭") || !strings.Contains(out.String(), "paused · alpha → beta") || len(p.lastLines) != lines {
+		tst.Fatal(out.String())
+	}
+	out.Reset()
+	p.SetPaused(true)
+	if out.Len() != 0 {
+		tst.Fatal("redrew an unchanged pause state")
+	}
+	p.SetPaused(false)
+	if strings.Contains(out.String(), "paused") || !strings.Contains(out.String(), "alpha → beta") {
+		tst.Fatal(out.String())
+	}
+
+	p.SetPaused(true)
+	out.Reset()
+	p.Finish(300, true)
+	if strings.Contains(out.String(), "paused") {
+		tst.Fatal("final state kept the paused marker")
+	}
+}
+
+func TestProgressPausedLayoutsFitWidth(tst *testing.T) {
+	p := NewProgress(nil, false, 600000, 100, []t.Period{{PresetName: "focus-start"}, {Time: 600000, PresetName: "focus-deep"}}, StopAndPauseControls)
+	p.paused = true
+	for _, width := range []int{1, 5, 12, 19, 20, 25, 39, 40, 45, 80, 120} {
+		for _, line := range p.layout(40, 240000, width, 24) {
+			if line.columns > width-1 && width > 1 || utf8.RuneCountInString(line.text) != line.columns {
+				tst.Fatalf("width %d: %q (%d columns)", width, line.text, line.columns)
+			}
+		}
+	}
+	if line := p.layout(40, 240000, 19, 24)[0].text; line != "paused 40%" {
+		tst.Fatal(line)
+	}
+	if line := p.layout(40, 240000, 60, 4)[0].text; !strings.HasPrefix(line, "[") || !strings.Contains(line, "] paused 40%  00:04:00") {
+		tst.Fatal(line)
+	}
+	if line := p.layout(40, 240000, 30, 24)[0].text; !strings.Contains(line, "paused") {
+		tst.Fatal(line)
+	}
+}
+
+func TestProgressControlsFooter(tst *testing.T) {
+	periods := []t.Period{{PresetName: "alpha"}, {Time: 1000, PresetName: "beta"}}
+	for _, tc := range []struct {
+		controls PlaybackControls
+		width    int
+		hint     string
+	}{
+		{StopAndPauseControls, 80, "Stop audio (ctrl+c) | Play/Resume (space)"},
+		{StopControl, 80, "Stop audio (ctrl+c)"},
+		{StopControl, 45, "Stop audio (ctrl+c)"},
+		{StopAndPauseControls, 45, ""}, // too narrow for the hint: plain border
+		{NoPlaybackControls, 80, ""},
+	} {
+		p := NewProgress(nil, false, 1000, 100, periods, tc.controls)
+		footer := p.layout(40, 400, tc.width, 24)[2].text
+		if utf8.RuneCountInString(footer) != 2+tc.width-1-4 || !strings.HasPrefix(footer, "  ╰") || !strings.HasSuffix(footer, "╯") {
+			tst.Fatalf("%d/%d: %q", tc.controls, tc.width, footer)
+		}
+		if tc.hint == "" && strings.Contains(footer, "ctrl") || tc.hint != "" && !strings.Contains(footer, " "+tc.hint+" ") {
+			tst.Fatalf("%d/%d: %q", tc.controls, tc.width, footer)
+		}
+		if tc.controls == StopControl && strings.Contains(footer, "space") {
+			tst.Fatalf("stop-only footer mentions space: %q", footer)
+		}
 	}
 }

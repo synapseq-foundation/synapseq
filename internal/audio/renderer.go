@@ -7,11 +7,13 @@ package audio
 import (
 	"fmt"
 	"io"
+	"sync"
 
 	amb "github.com/synapseq-foundation/synapseq/v4/internal/audio/ambiance"
 	efx "github.com/synapseq-foundation/synapseq/v4/internal/audio/effects"
 	mus "github.com/synapseq-foundation/synapseq/v4/internal/audio/music"
 	"github.com/synapseq-foundation/synapseq/v4/internal/audio/space"
+	audiostatus "github.com/synapseq-foundation/synapseq/v4/internal/audio/status"
 	audiosync "github.com/synapseq-foundation/synapseq/v4/internal/audio/sync"
 	wt "github.com/synapseq-foundation/synapseq/v4/internal/audio/wavetable"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
@@ -42,6 +44,11 @@ type AudioRenderer struct {
 	ambianceState   *amb.Runtime
 	musicState      *mus.Runtime
 
+	// Real-time playback state shown by the progress bar; set from other goroutines.
+	progressMu sync.Mutex
+	progress   *audiostatus.Progress
+	paused     bool
+
 	// Embedding options
 	*AudioRendererOptions
 }
@@ -55,9 +62,11 @@ type AudioRendererOptions struct {
 	StatusOutput io.Writer
 	Colors       bool
 	Progress     bool
-	Waveforms    []t.WaveformDefinition
-	Transitions  []t.TransitionDefinition
-	Spaces       []t.SpaceDefinition
+	// PlaybackControls selects the playback key hints in the progress bar.
+	PlaybackControls audiostatus.PlaybackControls
+	Waveforms        []t.WaveformDefinition
+	Transitions      []t.TransitionDefinition
+	Spaces           []t.SpaceDefinition
 }
 
 // NewAudioRenderer creates a new AudioRenderer instance
@@ -189,4 +198,24 @@ func (r *AudioRenderer) Render(consume func(samples []int) error) error {
 
 	runtime := newRenderRuntime(r, consume)
 	return runtime.run()
+}
+
+// SetPaused marks real-time playback as paused or resumed in the progress bar.
+// It may be called from any goroutine.
+func (r *AudioRenderer) SetPaused(paused bool) {
+	r.progressMu.Lock()
+	r.paused = paused
+	progress := r.progress
+	r.progressMu.Unlock()
+	if progress != nil {
+		progress.SetPaused(paused)
+	}
+}
+
+// attachProgress registers the progress bar that SetPaused updates.
+func (r *AudioRenderer) attachProgress(progress *audiostatus.Progress) {
+	r.progressMu.Lock()
+	defer r.progressMu.Unlock()
+	r.progress = progress
+	progress.SetPaused(r.paused)
 }

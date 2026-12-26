@@ -13,6 +13,7 @@ import (
 
 	synapseq "github.com/synapseq-foundation/synapseq/v4/core"
 	"github.com/synapseq-foundation/synapseq/v4/internal/cli"
+	"github.com/synapseq-foundation/synapseq/v4/internal/info"
 )
 
 type sequenceCommand struct {
@@ -60,6 +61,10 @@ func newAppContext(outputFile string, verboseWriter io.Writer, opts *cli.CLIOpti
 			appCtx = appCtx.WithVerbose(verboseWriter, !opts.NoColor)
 		} else {
 			appCtx = appCtx.WithProgress(verboseWriter, !opts.NoColor)
+		}
+		if opts.Play {
+			// Ctrl+C stops every playback; space pauses only native playback read from a terminal.
+			appCtx = appCtx.WithPlaybackControls(info.NativePlayback && isTerminalInput(os.Stdin))
 		}
 	}
 	return appCtx
