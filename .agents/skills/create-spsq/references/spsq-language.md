@@ -56,7 +56,7 @@ Supported top-level forms:
 - `.spsc` files use the same options and preset syntax but cannot contain timeline entries or another `@extends`.
 - Custom waveform definitions require 2 through 16384 decimal points in the range `0..100`. Their names are case-sensitive, unique across the merged sequence, and cannot be `sine`, `square`, `triangle`, or `sawtooth` in any letter case.
 - Custom transition definitions require 2 through 256 non-decreasing decimal points in `0..100`, beginning at `0` and ending at `100`. Names are case-sensitive, unique across the merged sequence, and cannot be `steady`, `ease-in`, `ease-out`, or `smooth` in any letter case.
-- Custom space definitions require 2 through 256 `x y` pairs, each value in `-100..100`. Names are case-sensitive, unique across the merged sequence, and cannot be `halo`, `wings`, `tunnel`, or `sweep` in any letter case.
+- Custom space definitions require 2 through 256 `x y z` triples, each value in `-100..100`. Names are case-sensitive, unique across the merged sequence, and cannot be `orbit`, `spiral`, `eight`, or `zen` in any letter case.
 
 Local paths:
 
@@ -186,24 +186,24 @@ For `pan`, intensity is the dry/wet percentage: `0` preserves the original stere
 ### Spatial movement (`space`)
 
 ```spsq
-@space drift -100 0 0 100 100 0 0 -100
+@space drift -100 0 0 0 100 40 100 0 0 0 -100 -30
 
 focus
-  tone 300 binaural 10 effect modulation 10 intensity 40 space halo speed 40 amplitude 25
+  tone 300 binaural 10 effect modulation 10 intensity 40 space orbit speed 38 amplitude 25
   noise pink smooth 20 space drift speed 62 amplitude 4.5
-  ambiance rain space sweep speed 45 amplitude 20
-  music bed space tunnel speed 41 amplitude 15
+  ambiance rain space spiral speed 34 amplitude 20
+  music bed space zen speed 28 amplitude 15
 ```
 
-`space NAME speed VALUE` is optional on every track type (tone, noise, ambiance, music) and always comes immediately before `amplitude`, after any `smooth` or `effect ... intensity ...`. It moves the track along a closed path around the listener with HRTF rendering (MIT KEMAR, horizontal plane; no elevation).
+`space NAME speed VALUE` is optional on every track type (tone, noise, ambiance, music) and always comes immediately before `amplitude`, after any `smooth` or `effect ... intensity ...`. It moves the track along a closed 3D path around the listener with HRTF rendering (MIT KEMAR, elevations from 40 degrees below to overhead).
 
-- Built-in paths: `halo` (circle around the head), `wings` (figure eight), `tunnel` (back to front and back), `sweep` (left to right and back).
-- `@space NAME x y x y ...` declares a custom path. `x` is `-100` (left) to `100` (right), `y` is `-100` (behind) to `100` (in front), and `0 0` is the centre of the head. Values come in pairs, 2 through 256 points, and the last point joins the first.
-- `speed` is `0` through `100` on an exponential scale: `0` is one cycle per hour, `25` about every 6.5 minutes, `50` about every 42 seconds, `75` about every 4.6 seconds, `100` two cycles per second; for a cycle every `T` seconds use `speed = 100 * ln(3600 / T) / ln(7200)` (about `38` for two minutes, `28` for five minutes). Values up to about `40` (roughly 100 seconds per cycle or slower) suit long sessions.
-- Distance changes level: `amplitude` is the level at the centre of the head (`0 0`), and the path edge (distance 100) is 6 dB quieter, so `halo` and `wings` points at the edge play about 6 dB below `amplitude` and paths through the centre swell as they pass. Sources behind the listener are also slightly darker and sources in front slightly brighter, which strengthens the front/back cue. Front/back remains weaker than left/right, and weakest on low pure tones; prefer noise, ambiance, or music for `tunnel`.
-- HRTF models a single point source, so the track's mid `(L+R)/2` is the moving point source and its side `(L-R)/2` stays on its own ears, scaled by distance. A spatialized `binaural` track keeps its beat: each ear still hears mainly its own carrier (at least about 11 dB above the other at the sides, 20-30 dB in front and behind) while the shared part moves. `pan` and `shift` keep their stereo movement on top of the moving source; `modulation` and `doppler` are unaffected.
+- Built-in paths: `orbit` (wide circle around the head), `spiral` (circles the head twice while rising from below to above and returning), `eight` (figure eight crossing in front of the face), and `zen` (close circle around the head).
+- `@space NAME x y z x y z ...` declares a custom path: `x` is `-100` (left) to `100` (right), `y` is `-100` (behind) to `100` (in front), `z` is `-100` (below) to `100` (above), and `0 0 0` is the centre of the head. Values come in `x y z` triples, 2 through 256 points. The path is a smooth closed curve through the points (Catmull-Rom spline), travelled at an even speed, and the last point joins the first.
+- `speed` is `0` through `100` on an exponential scale: `0` is one cycle per hour, `25` about every 6.5 minutes, `50` about every 42 seconds, `75` about every 4.6 seconds, `100` two cycles per second; for a cycle every `T` seconds use `speed = 100 * ln(3600 / T) / ln(7200)` (about `38` for two minutes, `34` for three minutes, `28` for five minutes). Values up to about `40` (roughly 100 seconds per cycle or slower) suit long sessions.
+- Distance changes the sound: `amplitude` is the level at the centre of the head (`0 0 0`), the path edge (distance 100) is 6 dB quieter, and early room reflections grow from nothing at the centre to about 7 dB below the direct sound at the edge, which pushes the source outside the head. Sources behind are slightly darker and sources in front slightly brighter. Elevation uses measured HRTFs from 40 degrees below to directly overhead; directions lower than 40 degrees below use the lowest measurement, and height is the weakest of the three cues with a generic HRTF.
+- HRTF models a single point source, so the track's mid `(L+R)/2` is the moving point source and its side `(L-R)/2` stays on its own ears, following each ear's level. A spatialized `binaural` track keeps its beat: each ear still hears mainly its own carrier (at least about 8 dB above the other at the sides, about 15-20 dB in front, behind, and overhead) while the shared part moves. `pan` and `shift` keep their stereo movement on top of the moving source; `modulation` and `doppler` are unaffected.
+- Responses never boost any frequency above the input level, but filtering still raises peaks: full-scale bright material such as `noise white` above about amplitude `70` with `space` can clip.
 - Between periods of the same track, `space` ramps like `waveform` (following the transition and steps): path to path blends positions, path to none glides the source into the centre of the head and back to the original signal, none to path glides out from the centre, and `speed` interpolates. A track type or source change still uses the boundary crossfade, each side keeping its own `space`. `silence` inherits the neighbouring `space`.
-- Track overrides (`track N ...`) cannot change `space`; use a direct preset.
 
 ## Values and limits
 

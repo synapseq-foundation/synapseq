@@ -116,14 +116,14 @@ const (
 	KeywordSpace = "space"
 	// Represents a spatial movement speed
 	KeywordSpeed = "speed"
-	// Represents a circular path around the head
-	KeywordSpaceHalo = "halo"
-	// Represents a figure-eight path around the head
-	KeywordSpaceWings = "wings"
-	// Represents a back-to-front path
-	KeywordSpaceTunnel = "tunnel"
-	// Represents a left-to-right path
-	KeywordSpaceSweep = "sweep"
+	// Represents a wide circular path around the head
+	KeywordSpaceOrbit = "orbit"
+	// Represents a path that circles the head twice while rising and falling
+	KeywordSpaceSpiral = "spiral"
+	// Represents a figure-eight path crossing in front of the face
+	KeywordSpaceEight = "eight"
+	// Represents a close circular path around the head
+	KeywordSpaceZen = "zen"
 )
 
 // ParseOptions stores raw option values parsed from text input

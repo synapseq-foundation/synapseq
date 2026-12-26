@@ -13,7 +13,7 @@ terms:
 
 Bundled data:
 
-- **[MIT KEMAR HRTF measurements](https://sound.media.mit.edu/resources/KEMAR.html)** - Copyright 1994 MIT Media Laboratory, "provided free with no restrictions on use, provided the authors are cited"; horizontal-plane head-related impulse responses used by `space`, processed as described in `docs/HRIR.md`. Gardner, W. G., and Martin, K. D., "HRTF measurements of a KEMAR dummy head microphone", MIT Media Lab Perceptual Computing Technical Report #280, 1994.
+- **[MIT KEMAR HRTF measurements](https://sound.media.mit.edu/resources/KEMAR.html)** - Copyright 1994 MIT Media Laboratory, "provided free with no restrictions on use, provided the authors are cited"; head-related impulse responses (elevations -40 to 90 degrees) used by `space`, processed as described in `docs/HRIR.md`. Gardner, W. G., and Martin, K. D., "HRTF measurements of a KEMAR dummy head microphone", MIT Media Lab Perceptual Computing Technical Report #280, 1994.
 
 All third-party copyright notices and licenses are preserved in this
 repository in compliance with their original terms.

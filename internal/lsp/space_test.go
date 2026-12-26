@@ -14,11 +14,11 @@ import (
 
 func TestSpaceSyntaxDiagnostics(t *testing.T) {
 	valid := []string{
-		"@space drift -100 0 0 100 100 0 0 -100",
-		"  tone 300 binaural 10 effect modulation 10 intensity 40 space halo speed 3.5 amplitude 25",
-		"  noise pink space wings speed 40 amplitude 4.5",
-		"  ambiance rain space tunnel speed 10 amplitude 30",
-		"  music calm space sweep speed 0 amplitude 20",
+		"@space drift -100 0 0 0 100 0 100 0 0 0 -100 0",
+		"  tone 300 binaural 10 effect modulation 10 intensity 40 space orbit speed 3.5 amplitude 25",
+		"  noise pink space eight speed 40 amplitude 4.5",
+		"  ambiance rain space spiral speed 10 amplitude 30",
+		"  music calm space zen speed 0 amplitude 20",
 	}
 	for _, line := range valid {
 		if diagnostics := syntaxDiagnostics(line); len(diagnostics) != 0 {
@@ -28,10 +28,10 @@ func TestSpaceSyntaxDiagnostics(t *testing.T) {
 
 	invalid := []string{
 		"@space drift 0 0 100",
-		"@space halo 0 0 100 0",
-		"  noise pink space halo amplitude 5",
-		"  noise pink space halo speed 120 amplitude 5",
-		"  noise pink amplitude 5 space halo speed 1",
+		"@space orbit 0 0 0 100 0 0",
+		"  noise pink space orbit amplitude 5",
+		"  noise pink space orbit speed 120 amplitude 5",
+		"  noise pink amplitude 5 space orbit speed 1",
 	}
 	for _, line := range invalid {
 		if diagnostics := syntaxDiagnostics(line); len(diagnostics) != 1 {
@@ -41,15 +41,15 @@ func TestSpaceSyntaxDiagnostics(t *testing.T) {
 }
 
 func TestSpaceCompletion(t *testing.T) {
-	index := collectSymbols("@space drift 0 0 100 0\n")
+	index := collectSymbols("@space drift 0 0 0 100 0 0\n")
 	tests := []struct {
 		fields []string
 		want   []string
 	}{
 		{[]string{"noise", "pink", "space"}, append(types.BuiltinSpaceNames(), "drift")},
-		{[]string{"noise", "pink", "space", "halo"}, []string{types.KeywordSpeed}},
-		{[]string{"noise", "pink", "space", "halo", "speed"}, []string{}},
-		{[]string{"noise", "pink", "space", "halo", "speed", "10"}, []string{types.KeywordAmplitude}},
+		{[]string{"noise", "pink", "space", "orbit"}, []string{types.KeywordSpeed}},
+		{[]string{"noise", "pink", "space", "orbit", "speed"}, []string{}},
+		{[]string{"noise", "pink", "space", "orbit", "speed", "10"}, []string{types.KeywordAmplitude}},
 	}
 	for _, test := range tests {
 		if got := trackCompletions(test.fields, index); !slices.Equal(got, test.want) {
@@ -80,15 +80,16 @@ func TestSpaceCompletion(t *testing.T) {
 }
 
 func TestSpaceSemanticTokens(t *testing.T) {
-	tokens := semanticTokens("@space drift 0 0 100 0\n  noise pink space halo speed 3.5 amplitude 5")
+	tokens := semanticTokens("@space drift 0 0 0 100 0 0\n  noise pink space orbit speed 3.5 amplitude 5")
 	want := map[int]uint32{
 		0:  semanticTokenKeyword,
 		1:  semanticTokenVariable,
 		2:  semanticTokenNumber,
-		8:  semanticTokenParameter,
-		9:  semanticTokenKeyword,
+		7:  semanticTokenNumber,
 		10: semanticTokenParameter,
-		11: semanticTokenNumber,
+		11: semanticTokenKeyword,
+		12: semanticTokenParameter,
+		13: semanticTokenNumber,
 	}
 	for index, tokenType := range want {
 		if tokens[index].tokenType != tokenType {

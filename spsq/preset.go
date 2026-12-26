@@ -197,24 +197,25 @@ func (p *Preset) Intensity(value float64) *Preset {
 	return p
 }
 
-// Halo moves the last track in a circle around the head.
-func (p *Preset) Halo() *Preset {
-	return p.setSpace(t.SpaceHalo)
+// Orbit moves the last track in a wide circle around the head.
+func (p *Preset) Orbit() *Preset {
+	return p.setSpace(t.SpaceOrbit)
 }
 
-// Wings moves the last track in a figure eight around the head.
-func (p *Preset) Wings() *Preset {
-	return p.setSpace(t.SpaceWings)
+// Spiral moves the last track twice around the head while rising from below
+// to above and returning.
+func (p *Preset) Spiral() *Preset {
+	return p.setSpace(t.SpaceSpiral)
 }
 
-// Tunnel moves the last track from back to front and back again.
-func (p *Preset) Tunnel() *Preset {
-	return p.setSpace(t.SpaceTunnel)
+// Eight moves the last track in a figure eight crossing in front of the face.
+func (p *Preset) Eight() *Preset {
+	return p.setSpace(t.SpaceEight)
 }
 
-// Sweep moves the last track from left to right and back again.
-func (p *Preset) Sweep() *Preset {
-	return p.setSpace(t.SpaceSweep)
+// Zen moves the last track in a close circle around the head.
+func (p *Preset) Zen() *Preset {
+	return p.setSpace(t.SpaceZen)
 }
 
 // Space moves the last track along a spatial path by name.

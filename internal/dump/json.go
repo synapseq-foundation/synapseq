@@ -32,7 +32,7 @@ type transition struct {
 	Points []float64 `json:"points"`
 }
 
-// spacePath lists points as alternating x y values, as written in the source.
+// spacePath lists points as consecutive x y z values, as written in the source.
 type spacePath struct {
 	Name   string    `json:"name"`
 	Points []float64 `json:"points"`
@@ -133,9 +133,9 @@ func sequenceWaveforms(definitions []t.WaveformDefinition) []waveform {
 func sequenceSpaces(definitions []t.SpaceDefinition) []spacePath {
 	result := make([]spacePath, 0, len(definitions))
 	for _, definition := range definitions {
-		points := make([]float64, 0, 2*len(definition.Points))
+		points := make([]float64, 0, 3*len(definition.Points))
 		for _, point := range definition.Points {
-			points = append(points, t.DenormalizeSpacePoint(point.X), t.DenormalizeSpacePoint(point.Y))
+			points = append(points, t.DenormalizeSpacePoint(point.X), t.DenormalizeSpacePoint(point.Y), t.DenormalizeSpacePoint(point.Z))
 		}
 		result = append(result, spacePath{Name: definition.Name.String(), Points: points})
 	}

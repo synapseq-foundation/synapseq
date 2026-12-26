@@ -182,23 +182,23 @@ Tone supports `pan`, `modulation`, `doppler`, and `shift`. Noise supports `pan`,
 
 ### Spatial movement
 
-`space NAME speed VALUE` moves a track along a closed path around the listener. It is optional on tone, noise, ambiance, and music, and always sits immediately before `amplitude`:
+`space NAME speed VALUE` moves a track along a closed 3D path around the listener. It is optional on tone, noise, ambiance, and music, and always sits immediately before `amplitude`:
 
 ```spsq
-@space drift -100 0 0 100 100 0 0 -100
+@space drift -100 0 0 0 100 40 100 0 0 0 -100 -30
 
 focus
-  tone 300 binaural 10 effect modulation 10 intensity 40 space halo speed 40 amplitude 25
+  tone 300 binaural 10 effect modulation 10 intensity 40 space orbit speed 38 amplitude 25
   noise pink smooth 20 space drift speed 62 amplitude 4.5
 ```
 
-- The renderer uses HRTF (MIT KEMAR measurements, horizontal plane), so placement carries real interaural time, level, and spectral cues; there is no elevation.
-- Built-in paths: `halo` circles the head, `wings` traces a figure eight, `tunnel` passes from behind to in front and back, and `sweep` passes from left to right and back.
-- `@space NAME x y x y ...` draws a custom closed path: `x` from `-100` (left) to `100` (right), `y` from `-100` (behind) to `100` (in front), `0 0` at the centre of the head; 2 through 256 pairs.
-- `speed` is a `0`-`100` percentage on an exponential tempo scale: `0` is one cycle per hour, `25` about every 6.5 minutes, `50` about every 42 seconds, `75` about every 4.6 seconds, `100` two cycles per second; for a cycle every `T` seconds use `speed = 100 * ln(3600 / T) / ln(7200)` (about `38` for two minutes, `28` for five minutes).
-- Distance changes level: `amplitude` is the level at the centre of the head (`0 0`), and the path edge (distance 100) is 6 dB quieter, so `halo` and `wings` points at the edge play about 6 dB below `amplitude` and paths through the centre swell as they pass. Sources behind the listener are also slightly darker and sources in front slightly brighter, which strengthens the front/back cue. Front/back is still a weaker cue than left/right, especially on low pure tones.
-- HRTF models one point source, so the track's mid `(L+R)/2` is the moving point source and its side `(L-R)/2` stays on its own ears, scaled by distance. A spatialized `binaural` track keeps its beat: each ear still hears mainly its own carrier (at least about 11 dB above the other at the sides, 20-30 dB in front and behind) while the shared part moves. `pan` and `shift` keep their stereo movement on top of the moving source; `modulation` and `doppler` are unaffected.
-- Across periods of the same track, `space` ramps like `waveform`: positions blend between paths, a path that starts or stops glides out of or into the centre of the head, where it equals the original signal, and `speed` interpolates. A track type or source change still crossfades, each side keeping its own `space`.
+- The renderer uses HRTF (MIT KEMAR measurements from 40 degrees below to overhead), so placement carries real interaural time, level, and spectral cues.
+- Built-in paths: `orbit` (wide circle around the head), `spiral` (circles the head twice while rising from below to above and returning), `eight` (figure eight crossing in front of the face), and `zen` (close circle around the head).
+- `@space NAME x y z x y z ...` declares a custom path: `x` is `-100` (left) to `100` (right), `y` is `-100` (behind) to `100` (in front), `z` is `-100` (below) to `100` (above), and `0 0 0` is the centre of the head. Values come in `x y z` triples, 2 through 256 points. The path is a smooth closed curve through the points (Catmull-Rom spline), travelled at an even speed, and the last point joins the first.
+- `speed` is a `0`-`100` percentage on an exponential tempo scale: `0` is one cycle per hour, `25` about every 6.5 minutes, `50` about every 42 seconds, `75` about every 4.6 seconds, `100` two cycles per second; for a cycle every `T` seconds use `speed = 100 * ln(3600 / T) / ln(7200)` (about `38` for two minutes, `34` for three minutes, `28` for five minutes).
+- Distance changes the sound: `amplitude` is the level at the centre of the head (`0 0 0`), the path edge (distance 100) is 6 dB quieter, and early room reflections grow from nothing at the centre to about 7 dB below the direct sound at the edge, which pushes the source outside the head. Sources behind are slightly darker and sources in front slightly brighter. Elevation uses measured HRTFs from 40 degrees below to directly overhead; directions lower than 40 degrees below use the lowest measurement, and height is the weakest of the three cues with a generic HRTF.
+- HRTF models one point source, so the track's mid `(L+R)/2` is the moving point source and its side `(L-R)/2` stays on its own ears, following each ear's level. A spatialized `binaural` track keeps its beat: each ear still hears mainly its own carrier (at least about 8 dB above the other at the sides, about 15-20 dB in front, behind, and overhead) while the shared part moves. `pan` and `shift` keep their stereo movement on top of the moving source; `modulation` and `doppler` are unaffected.
+- Between periods of the same track, `space` ramps like `waveform` (following the transition and steps): path to path blends positions, path to none glides the source into the centre of the head and back to the original signal, none to path glides out from the centre, and `speed` interpolates. A track type or source change still uses the boundary crossfade, each side keeping its own `space`. `silence` inherits the neighbouring `space`.
 
 ## Timeline and transitions
 

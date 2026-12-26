@@ -4,9 +4,9 @@
 
 //go:build ignore
 
-// generate builds kemar_elev0.f32 from the MIT KEMAR diffuse-field equalized
-// HRIRs. See docs/HRIR.md for the source data, the processing steps, and how
-// to regenerate the file.
+// generate builds kemar.f32 from the MIT KEMAR diffuse-field equalized HRIRs.
+// See docs/HRIR.md for the source data, the processing steps, and how to
+// regenerate the file.
 package main
 
 import (
@@ -20,17 +20,24 @@ import (
 )
 
 const (
-	sampleRate   = 44100
-	sourceTaps   = 128
-	outputTaps   = 256
-	fadeTaps     = 48
-	fftSize      = 1024
-	azimuthCount = 72
-	azimuthStep  = 5
-	lowCrossHz   = 150.0
-	highCrossHz  = 400.0
-	levelLowHz   = 400.0
-	levelHighHz  = 8000.0
+	sampleRate  = 44100
+	sourceTaps  = 128
+	outputTaps  = 256 // storage per response: onset delay plus core
+	coreTaps    = 192 // minimum-phase core length after the onset
+	fadeTaps    = 48
+	fftSize     = 1024
+	lowCrossHz  = 150.0
+	highCrossHz = 400.0
+	levelLowHz  = 400.0
+	levelHighHz = 8000.0
+
+	// peakLimit caps every response's magnitude. The renderer halves the level
+	// at the path edge, so a peak of 2 (+6 dB) never boosts any frequency
+	// above the input level anywhere on a path.
+	peakLimit = 2.0
+	// peakKnee is where narrow resonances start being compressed toward
+	// peakLimit, so the overall level does not have to drop to fit them.
+	peakKnee = 1.4125 // +3 dB
 
 	// Front/back emphasis strengthens the weak spectral cue that separates
 	// sources in front of the listener from sources behind.
@@ -42,35 +49,64 @@ const (
 	backShelfHighHz = 5000.0 // shelf reaches full depth
 )
 
+// rings lists the measured elevations and how many azimuths each holds
+// around the full circle; it must match internal/audio/space/hrir.go.
+var rings = []struct{ elevation, azimuths int }{
+	{-40, 56}, {-30, 60}, {-20, 72}, {-10, 72}, {0, 72}, {10, 72}, {20, 72},
+	{30, 60}, {40, 56}, {50, 45}, {60, 36}, {70, 24}, {80, 12}, {90, 1},
+}
+
+// measurement is one position's raw left and right responses.
+type measurement struct {
+	elevation, azimuth float64
+	ears               [2][]float64
+	spectra            [2][]complex128
+}
+
 func main() {
-	src := flag.String("src", "", "directory containing diffuse elev0 H0eNNNa.dat files")
-	out := flag.String("out", "internal/audio/space/hrir/kemar_elev0.f32", "output file")
+	src := flag.String("src", "", "the diffuse directory holding the elevNN folders")
+	out := flag.String("out", "internal/audio/space/hrir/kemar.f32", "output file")
 	flag.Parse()
 	if *src == "" {
 		fmt.Fprintln(os.Stderr, "missing -src")
 		os.Exit(2)
 	}
 
-	kernels, err := loadAzimuths(*src)
+	measurements, err := loadMeasurements(*src)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 
-	spectra := make([][2][]complex128, azimuthCount)
-	for azimuth := range kernels {
+	var horizontal [][2][]complex128
+	for index := range measurements {
 		for ear := range 2 {
-			spectra[azimuth][ear] = dft(pad(kernels[azimuth][ear], fftSize), false)
+			measurements[index].spectra[ear] = dft(pad(measurements[index].ears[ear], fftSize), false)
+		}
+		if measurements[index].elevation == 0 {
+			horizontal = append(horizontal, measurements[index].spectra)
 		}
 	}
-	gain := 1 / math.Sqrt(meanBandPower(spectra))
+	gain := 1 / math.Sqrt(meanBandPower(horizontal))
 
-	output := make([]byte, 0, azimuthCount*2*outputTaps*4)
-	for azimuth := range kernels {
+	kernels := make([][2][]float64, len(measurements))
+	peak := 0.0
+	for index, current := range measurements {
 		for ear := range 2 {
-			kernel := processKernel(kernels[azimuth][ear], spectra[azimuth][ear], gain, float64(azimuth*azimuthStep))
+			kernel := processKernel(current.ears[ear], current.spectra[ear], gain, current.azimuth, current.elevation)
+			kernels[index][ear] = kernel
+			for _, value := range dft(pad(kernel, fftSize), false) {
+				peak = math.Max(peak, cmplx.Abs(value))
+			}
+		}
+	}
+	scale := math.Min(1, peakLimit/peak)
+
+	output := make([]byte, 0, len(kernels)*2*outputTaps*4)
+	for _, pair := range kernels {
+		for _, kernel := range pair {
 			for _, value := range kernel {
-				output = binary.LittleEndian.AppendUint32(output, math.Float32bits(float32(value)))
+				output = binary.LittleEndian.AppendUint32(output, math.Float32bits(float32(value*scale)))
 			}
 		}
 	}
@@ -79,37 +115,43 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	fmt.Printf("wrote %s (%d bytes, global gain %.4f)\n", *out, len(output), gain)
+	fmt.Printf("wrote %s (%d positions, %d bytes, level gain %.4f, peak scale %.4f)\n", *out, len(kernels), len(output), gain, scale)
 }
 
-// loadAzimuths reads the 0..180 degree files and mirrors them for 185..355.
-func loadAzimuths(dir string) ([][2][]float64, error) {
-	kernels := make([][2][]float64, azimuthCount)
-	for index := range azimuthCount {
-		azimuth := index * azimuthStep
-		mirrored := azimuth > 180
-		if mirrored {
-			azimuth = 360 - azimuth
+// loadMeasurements reads every ring's 0..180 degree files and mirrors them,
+// swapping ears, for the rest of the circle.
+func loadMeasurements(dir string) ([]measurement, error) {
+	var measurements []measurement
+	for _, ring := range rings {
+		for index := range ring.azimuths {
+			azimuth := 360 * float64(index) / float64(ring.azimuths)
+			source, mirrored := azimuth, azimuth > 180
+			if mirrored {
+				source = 360 - azimuth
+			}
+			name := fmt.Sprintf("H%de%03da.dat", ring.elevation, int(math.Round(source)))
+			data, err := os.ReadFile(filepath.Join(dir, fmt.Sprintf("elev%d", ring.elevation), name))
+			if err != nil {
+				return nil, err
+			}
+			if len(data) != sourceTaps*2*2 {
+				return nil, fmt.Errorf("unexpected size for %s: %d bytes", name, len(data))
+			}
+			left := make([]float64, sourceTaps)
+			right := make([]float64, sourceTaps)
+			for tap := range sourceTaps {
+				left[tap] = float64(int16(binary.BigEndian.Uint16(data[tap*4:]))) / 32768
+				right[tap] = float64(int16(binary.BigEndian.Uint16(data[tap*4+2:]))) / 32768
+			}
+			if mirrored {
+				left, right = right, left
+			}
+			measurements = append(measurements, measurement{
+				elevation: float64(ring.elevation), azimuth: azimuth, ears: [2][]float64{left, right},
+			})
 		}
-		data, err := os.ReadFile(filepath.Join(dir, fmt.Sprintf("H0e%03da.dat", azimuth)))
-		if err != nil {
-			return nil, err
-		}
-		if len(data) != sourceTaps*2*2 {
-			return nil, fmt.Errorf("unexpected size for azimuth %d: %d bytes", azimuth, len(data))
-		}
-		left := make([]float64, sourceTaps)
-		right := make([]float64, sourceTaps)
-		for tap := range sourceTaps {
-			left[tap] = float64(int16(binary.BigEndian.Uint16(data[tap*4:]))) / 32768
-			right[tap] = float64(int16(binary.BigEndian.Uint16(data[tap*4+2:]))) / 32768
-		}
-		if mirrored {
-			left, right = right, left
-		}
-		kernels[index] = [2][]float64{left, right}
 	}
-	return kernels, nil
+	return measurements, nil
 }
 
 // meanBandPower is the average ear power across azimuths in the level band.
@@ -133,13 +175,14 @@ func meanBandPower(spectra [][2][]complex128) float64 {
 // processKernel extends the low band to 0 dB, applies the front/back emphasis,
 // rebuilds the response as minimum phase, and restores the ear's original
 // onset delay (ITD).
-func processKernel(kernel []float64, spectrum []complex128, gain, azimuth float64) []float64 {
+func processKernel(kernel []float64, spectrum []complex128, gain, azimuth, elevation float64) []float64 {
 	logMagnitude := make([]complex128, fftSize)
 	for bin := range fftSize {
 		frequency := binFrequency(min(bin, fftSize-bin))
 		weight := crossoverWeight(frequency)
 		magnitude := (1-weight)*1 + weight*gain*cmplx.Abs(spectrum[bin])
-		magnitude *= math.Pow(10, frontBackEmphasisDB(azimuth, frequency)/20)
+		magnitude *= math.Pow(10, frontBackEmphasisDB(azimuth, elevation, frequency)/20)
+		magnitude = softPeak(magnitude)
 		logMagnitude[bin] = complex(math.Log(math.Max(magnitude, 1e-5)), 0)
 	}
 
@@ -159,20 +202,32 @@ func processKernel(kernel []float64, spectrum []complex128, gain, azimuth float6
 
 	delay := onset(kernel)
 	output := make([]float64, outputTaps)
-	for n := delay; n < outputTaps; n++ {
-		output[n] = real(minimumPhase[n-delay])
-	}
-	for n := outputTaps - fadeTaps; n < outputTaps; n++ {
-		position := float64(n-(outputTaps-fadeTaps)) / float64(fadeTaps)
-		output[n] *= 0.5 * (1 + math.Cos(math.Pi*position))
+	for n := range coreTaps {
+		value := real(minimumPhase[n])
+		if n >= coreTaps-fadeTaps {
+			position := float64(n-(coreTaps-fadeTaps)) / float64(fadeTaps)
+			value *= 0.5 * (1 + math.Cos(math.Pi*position))
+		}
+		output[delay+n] = value
 	}
 	return output
 }
 
+// softPeak leaves magnitudes up to peakKnee unchanged and compresses larger
+// ones smoothly so they approach, but never exceed, peakLimit.
+func softPeak(magnitude float64) float64 {
+	if magnitude <= peakKnee {
+		return magnitude
+	}
+	room := peakLimit - peakKnee
+	return peakKnee + room*math.Tanh((magnitude-peakKnee)/room)
+}
+
 // frontBackEmphasisDB adds a presence boost in front and a high-shelf cut
-// behind, scaled by cos(azimuth) so lateral positions are unchanged.
-func frontBackEmphasisDB(azimuth, frequency float64) float64 {
-	facing := math.Cos(azimuth * math.Pi / 180)
+// behind, scaled by cos(azimuth)·cos(elevation) so lateral positions and the
+// point overhead are unchanged.
+func frontBackEmphasisDB(azimuth, elevation, frequency float64) float64 {
+	facing := math.Cos(azimuth*math.Pi/180) * math.Cos(elevation*math.Pi/180)
 	if frequency <= 0 {
 		return 0
 	}

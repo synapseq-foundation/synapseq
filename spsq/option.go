@@ -53,7 +53,8 @@ func (b *Builder) Transition(name string, points ...float64) *Builder {
 }
 
 // Space registers a custom spatial path for the sequence. Points are
-// alternating x y values from -100 to 100: x runs left to right and y back to front.
+// consecutive x y z values from -100 to 100: x runs left to right, y back to
+// front, and z below to above.
 func (b *Builder) Space(name string, points ...float64) *Builder {
 	b.spaces = append(b.spaces, spaceOption{
 		name:   name,

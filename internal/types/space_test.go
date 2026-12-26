@@ -10,7 +10,7 @@ import (
 )
 
 func TestTrackStringIncludesSpaceBeforeAmplitude(ts *testing.T) {
-	space := Space{Name: SpaceHalo, Speed: 3.5}
+	space := Space{Name: SpaceOrbit, Speed: 3.5}
 	tracks := []Track{
 		{Type: TrackPureTone, Carrier: 300, Waveform: WaveformSine, Amplitude: AmplitudePercentToRaw(10), Space: space},
 		{Type: TrackBinauralBeat, Carrier: 300, Resonance: 10, Waveform: WaveformSine, Amplitude: AmplitudePercentToRaw(10), Effect: Effect{Type: EffectModulation, Value: 2, Intensity: IntensityPercentToRaw(40)}, Space: space},
@@ -20,10 +20,10 @@ func TestTrackStringIncludesSpaceBeforeAmplitude(ts *testing.T) {
 	}
 	for _, track := range tracks {
 		line := track.String()
-		if !strings.Contains(line, " space halo speed 3.50 amplitude left") {
+		if !strings.Contains(line, " space orbit speed 3.50 amplitude left") {
 			ts.Fatalf("expected space before amplitude in %q", line)
 		}
-		if short := track.ShortString(); !strings.HasSuffix(short, " space:halo speed:3.50)") {
+		if short := track.ShortString(); !strings.HasSuffix(short, " space:orbit speed:3.50)") {
 			ts.Fatalf("expected space in short string %q", short)
 		}
 	}
@@ -40,10 +40,10 @@ func TestTrackValidateSpace(ts *testing.T) {
 		valid bool
 	}{
 		{Space{}, true},
-		{Space{Name: SpaceHalo, Speed: 0}, true},
-		{Space{Name: SpaceHalo, Speed: 100}, true},
-		{Space{Name: SpaceHalo, Speed: -0.1}, false},
-		{Space{Name: SpaceHalo, Speed: 100.1}, false},
+		{Space{Name: SpaceOrbit, Speed: 0}, true},
+		{Space{Name: SpaceOrbit, Speed: 100}, true},
+		{Space{Name: SpaceOrbit, Speed: -0.1}, false},
+		{Space{Name: SpaceOrbit, Speed: 100.1}, false},
 		{Space{Speed: 10}, false},
 	}
 	for _, test := range tests {

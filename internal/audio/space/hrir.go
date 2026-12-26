@@ -12,20 +12,35 @@ import (
 	"math/cmplx"
 )
 
-// MIT KEMAR horizontal-plane HRIRs at 44.1 kHz: [72 azimuths][2 ears][256 taps]
-// float32 little endian, azimuth i at i*5 degrees clockwise from the front.
-// Each response is a minimum-phase core delayed by the ear's onset (exact zeros
-// before it). docs/HRIR.md documents how the file is built.
+// MIT KEMAR HRIRs at 44.1 kHz, every measured elevation from -40 to 90
+// degrees: [positions][2 ears][256 taps] float32 little endian, ring by ring
+// as listed in hrirRings, azimuth i of a ring at i*360/azimuths degrees
+// clockwise from the front. Each response is a minimum-phase core delayed by
+// the ear's onset (exact zeros before it). docs/HRIR.md documents how the file
+// is built.
 //
-//go:embed hrir/kemar_elev0.f32
-var kemarElev0 []byte
+//go:embed hrir/kemar.f32
+var kemarHRIR []byte
+
+// hrirRings lists the measured elevations, 10 degrees apart, and how many
+// azimuths each holds around the full circle.
+var hrirRings = []struct {
+	elevation float64
+	azimuths  int
+}{
+	{-40, 56}, {-30, 60}, {-20, 72}, {-10, 72}, {0, 72}, {10, 72}, {20, 72},
+	{30, 60}, {40, 56}, {50, 45}, {60, 36}, {70, 24}, {80, 12}, {90, 1},
+}
 
 const (
-	hrirSourceRate   = 44100
-	hrirSourceTaps   = 256
-	hrirAzimuthCount = 72
-	hrirAzimuthStep  = 360.0 / hrirAzimuthCount
-	hrirEars         = 2
+	hrirSourceRate    = 44100
+	hrirSourceTaps    = 256 // storage per response: onset delay plus core
+	hrirCoreTaps      = 192 // minimum-phase core length after the onset
+	hrirEars          = 2
+	hrirRingStep      = 10.0
+	hrirLowestRing    = -40.0
+	hrirHighestRing   = 90.0
+	hrirPositionCount = 710
 
 	// coreFadeMs is the half-Hann fade at the end of a redesigned core.
 	coreFadeMs = 48.0 * 1000 / hrirSourceRate
@@ -33,42 +48,65 @@ const (
 	// distanceRolloff sets how much quieter the path edge is than the centre:
 	// gain = 1 / (1 + distanceRolloff*radius), so 1 gives -6 dB at the edge.
 	distanceRolloff = 1.0
+
+	// The side signal follows each ear's level over the band where binaural
+	// carriers live, so every carrier keeps to its own ear at every position.
+	sideLowHz  = 100.0
+	sideHighHz = 1500.0
 )
 
-// hrirSet holds the horizontal-plane responses prepared for one render.
+// hrirSet holds the responses prepared for one render.
 //
 // Each embedded HRIR is a minimum-phase response delayed by the ear's onset.
 // The two parts are kept apart: blending minimum-phase cores and delays
 // separately moves a source smoothly, while blending delayed responses
 // directly would comb-filter between the two arrival times.
 type hrirSet struct {
-	taps     int
-	cores    [hrirAzimuthCount][hrirEars][]float64
-	delays   [hrirAzimuthCount][hrirEars]float64
+	taps int
+	// first is the index of each ring's first position.
+	first  []int
+	cores  [][hrirEars][]float64
+	delays [][hrirEars]float64
+	// levels is each core's mean magnitude from sideLowHz to sideHighHz,
+	// the interaural level difference applied to the side signal.
+	levels   [][hrirEars]float64
 	maxDelay float64
 }
 
 func loadHRIR(sampleRate int) (*hrirSet, error) {
-	expected := hrirAzimuthCount * hrirEars * hrirSourceTaps * 4
-	if len(kemarElev0) != expected {
-		return nil, fmt.Errorf("invalid embedded HRIR data: expected %d bytes, got %d", expected, len(kemarElev0))
+	expected := hrirPositionCount * hrirEars * hrirSourceTaps * 4
+	if len(kemarHRIR) != expected {
+		return nil, fmt.Errorf("invalid embedded HRIR data: expected %d bytes, got %d", expected, len(kemarHRIR))
 	}
 
 	ratio := float64(hrirSourceRate) / float64(sampleRate)
-	set := &hrirSet{taps: int(math.Ceil(hrirSourceTaps / ratio))}
+	set := &hrirSet{
+		taps:   int(math.Ceil(hrirCoreTaps / ratio)),
+		cores:  make([][hrirEars][]float64, hrirPositionCount),
+		delays: make([][hrirEars]float64, hrirPositionCount),
+		levels: make([][hrirEars]float64, hrirPositionCount),
+	}
+	set.first = make([]int, len(hrirRings))
+	position := 0
+	for index, ring := range hrirRings {
+		set.first[index] = position
+		position += ring.azimuths
+	}
+
 	source := make([]float64, hrirSourceTaps)
 	offset := 0
-	for azimuth := range hrirAzimuthCount {
+	for position := range hrirPositionCount {
 		for ear := range hrirEars {
 			for tap := range hrirSourceTaps {
-				bits := binary.LittleEndian.Uint32(kemarElev0[offset:])
+				bits := binary.LittleEndian.Uint32(kemarHRIR[offset:])
 				source[tap] = float64(math.Float32frombits(bits))
 				offset += 4
 			}
 			onset := firstNonZero(source)
-			set.cores[azimuth][ear] = coreAtRate(source[onset:], sampleRate, set.taps)
-			set.delays[azimuth][ear] = float64(onset) / ratio
-			set.maxDelay = math.Max(set.maxDelay, set.delays[azimuth][ear])
+			set.cores[position][ear] = coreAtRate(source[onset:], sampleRate, set.taps)
+			set.delays[position][ear] = float64(onset) / ratio
+			set.levels[position][ear] = bandLevel(set.cores[position][ear], sampleRate)
+			set.maxDelay = math.Max(set.maxDelay, set.delays[position][ear])
 		}
 	}
 
@@ -195,36 +233,93 @@ func nextPowerOfTwo(value int) int {
 	return size
 }
 
-// interpolate writes the core and the ear delays for a position. Azimuth is
-// in degrees clockwise from the front; radius 0 is the centre of the head and
-// 1 the path edge. Near the centre the core blends toward a unit impulse and
-// the delays toward zero, so the centre is the unprocessed mono signal and a
-// path crossing it never jumps in azimuth. The core is scaled by distanceGain, so the
-// track reaches its declared amplitude at the centre and is quieter toward
+// interpolate writes the response for a direction and normalized distance:
+// the measured cores around the direction (two azimuths on each of the two
+// nearest rings) are blended, and so are their onset delays. Elevations below
+// the lowest ring use that ring. Toward the centre of the head the response
+// blends into a unit impulse with zero delay, so a path crossing it never jumps
+// in direction. The core is scaled by distanceGain, so the level falls toward
 // the path edge.
-func (set *hrirSet) interpolate(azimuth, radius float64, dst *[hrirEars][]float64, delays *[hrirEars]float64) {
+func (set *hrirSet) interpolate(azimuth, elevation, radius float64, dst *[hrirEars][]float64, delays, levels *[hrirEars]float64) {
 	gain := distanceGain(radius)
+	elevation = math.Max(hrirLowestRing, math.Min(hrirHighestRing, elevation))
+	ringPosition := (elevation - hrirLowestRing) / hrirRingStep
+	lowerRing := min(int(ringPosition), len(hrirRings)-1)
+	upperRing := min(lowerRing+1, len(hrirRings)-1)
+	ringFrac := ringPosition - float64(lowerRing)
+
+	var positions [4]int
+	var weights [4]float64
+	for side, ring := range [2]int{lowerRing, upperRing} {
+		ringWeight := 1 - ringFrac
+		if side == 1 {
+			ringWeight = ringFrac
+		}
+		lower, upper, frac := set.ringNeighbours(ring, azimuth)
+		positions[2*side], weights[2*side] = lower, ringWeight*(1-frac)
+		positions[2*side+1], weights[2*side+1] = upper, ringWeight*frac
+	}
+
+	for ear := range hrirEars {
+		out := dst[ear][:set.taps]
+		clear(out)
+		delay, level := 0.0, 0.0
+		for index, position := range positions {
+			weight := weights[index]
+			if weight == 0 {
+				continue
+			}
+			scaled := gain * radius * weight
+			for tap, value := range set.cores[position][ear][:set.taps] {
+				out[tap] += scaled * value
+			}
+			delay += weight * set.delays[position][ear]
+			level += weight * set.levels[position][ear]
+		}
+		out[0] += gain * (1 - radius)
+		delays[ear] = delay * radius
+		levels[ear] = gain * (radius*level + 1 - radius)
+	}
+}
+
+// bandLevel returns a core's RMS magnitude from sideLowHz to sideHighHz.
+func bandLevel(core []float64, sampleRate int) float64 {
+	size := nextPowerOfTwo(4 * len(core))
+	spectrum := make([]complex128, size)
+	for tap, value := range core {
+		spectrum[tap] = complex(value, 0)
+	}
+	fft(spectrum, false)
+	var power float64
+	var count int
+	for bin := 1; bin < size/2; bin++ {
+		frequency := float64(bin) * float64(sampleRate) / float64(size)
+		if frequency < sideLowHz || frequency > sideHighHz {
+			continue
+		}
+		magnitude := cmplx.Abs(spectrum[bin])
+		power += magnitude * magnitude
+		count++
+	}
+	return math.Sqrt(power / float64(count))
+}
+
+// ringNeighbours returns the two measured positions of a ring around azimuth
+// and the blend toward the second.
+func (set *hrirSet) ringNeighbours(ring int, azimuth float64) (int, int, float64) {
+	count := hrirRings[ring].azimuths
+	first := set.first[ring]
+	if count == 1 {
+		return first, first, 0
+	}
 	azimuth = math.Mod(azimuth, 360)
 	if azimuth < 0 {
 		azimuth += 360
 	}
-	position := azimuth / hrirAzimuthStep
-	lower := int(position) % hrirAzimuthCount
-	upper := (lower + 1) % hrirAzimuthCount
-	frac := position - math.Floor(position)
-
-	for ear := range hrirEars {
-		a := set.cores[lower][ear]
-		b := set.cores[upper][ear]
-		out := dst[ear]
-		for tap := range set.taps {
-			out[tap] = gain * radius * (a[tap] + (b[tap]-a[tap])*frac)
-		}
-		out[0] += gain * (1 - radius)
-
-		delay := set.delays[lower][ear] + (set.delays[upper][ear]-set.delays[lower][ear])*frac
-		delays[ear] = delay * radius
-	}
+	position := azimuth / (360 / float64(count))
+	lower := int(position) % count
+	upper := (lower + 1) % count
+	return first + lower, first + upper, position - math.Floor(position)
 }
 
 // distanceGain is the level at a normalized distance from the head centre.
