@@ -49,6 +49,7 @@ func (ctx *TextParser) ParseOption(_ string) (*t.ParseOptions, error) {
 		t.KeywordOptionExtends,
 		t.KeywordOptionWaveform,
 		t.KeywordOptionTransition,
+		t.KeywordOptionSpace,
 	}
 
 	switch option {
@@ -188,6 +189,12 @@ func (ctx *TextParser) ParseOption(_ string) (*t.ParseOptions, error) {
 			return nil, diag.Validation("transition must start at 0 and end at 100").WithSpan(nameSpan).WithFound(name)
 		}
 		parsed.Transitions = append(parsed.Transitions, t.TransitionDefinition{Name: name, Points: points})
+	case t.KeywordOptionSpace:
+		definition, err := ctx.parseSpaceDefinition()
+		if err != nil {
+			return nil, err
+		}
+		parsed.Spaces = append(parsed.Spaces, definition)
 	default:
 		diagnostic := diag.Parse("invalid option").WithSpan(span).WithFound(option).WithExpected(validOptions...)
 		if suggestion, ok := diag.ClosestMatch(option, validOptions, diag.DefaultSuggestionDistance(option)); ok {

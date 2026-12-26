@@ -1,0 +1,98 @@
+// Copyright (C) 2026 SynapSeq Contributors
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package lsp
+
+import (
+	"slices"
+	"testing"
+
+	types "github.com/synapseq-foundation/synapseq/v4/internal/types"
+	"go.lsp.dev/protocol"
+)
+
+func TestSpaceSyntaxDiagnostics(t *testing.T) {
+	valid := []string{
+		"@space drift -100 0 0 100 100 0 0 -100",
+		"  tone 300 binaural 10 effect modulation 10 intensity 40 space halo speed 3.5 amplitude 25",
+		"  noise pink space wings speed 40 amplitude 4.5",
+		"  ambiance rain space tunnel speed 10 amplitude 30",
+		"  music calm space sweep speed 0 amplitude 20",
+	}
+	for _, line := range valid {
+		if diagnostics := syntaxDiagnostics(line); len(diagnostics) != 0 {
+			t.Fatalf("valid line %q rejected: %v", line, diagnostics)
+		}
+	}
+
+	invalid := []string{
+		"@space drift 0 0 100",
+		"@space halo 0 0 100 0",
+		"  noise pink space halo amplitude 5",
+		"  noise pink space halo speed 120 amplitude 5",
+		"  noise pink amplitude 5 space halo speed 1",
+	}
+	for _, line := range invalid {
+		if diagnostics := syntaxDiagnostics(line); len(diagnostics) != 1 {
+			t.Fatalf("invalid line %q diagnostics = %v, want one", line, diagnostics)
+		}
+	}
+}
+
+func TestSpaceCompletion(t *testing.T) {
+	index := collectSymbols("@space drift 0 0 100 0\n")
+	tests := []struct {
+		fields []string
+		want   []string
+	}{
+		{[]string{"noise", "pink", "space"}, append(types.BuiltinSpaceNames(), "drift")},
+		{[]string{"noise", "pink", "space", "halo"}, []string{types.KeywordSpeed}},
+		{[]string{"noise", "pink", "space", "halo", "speed"}, []string{}},
+		{[]string{"noise", "pink", "space", "halo", "speed", "10"}, []string{types.KeywordAmplitude}},
+	}
+	for _, test := range tests {
+		if got := trackCompletions(test.fields, index); !slices.Equal(got, test.want) {
+			t.Fatalf("completion for %v = %v, want %v", test.fields, got, test.want)
+		}
+	}
+
+	for _, fields := range [][]string{
+		{"noise", "pink", "smooth", "20"},
+		{"tone", "220"},
+		{"tone", "220", "binaural", "8"},
+		{"tone", "220", "isochronic", "wide", "8"},
+		{"noise", "pink", "effect", "pan", "1", "intensity", "50"},
+	} {
+		if got := trackCompletions(fields, index); !slices.Contains(got, types.KeywordSpace) {
+			t.Fatalf("completion for %v = %v, want space", fields, got)
+		}
+	}
+
+	items := complete("@", protocol.Position{Line: 0, Character: 1})
+	found := false
+	for _, item := range items {
+		found = found || item.Label == types.KeywordOption+types.KeywordOptionSpace
+	}
+	if !found {
+		t.Fatal("expected @space option completion")
+	}
+}
+
+func TestSpaceSemanticTokens(t *testing.T) {
+	tokens := semanticTokens("@space drift 0 0 100 0\n  noise pink space halo speed 3.5 amplitude 5")
+	want := map[int]uint32{
+		0:  semanticTokenKeyword,
+		1:  semanticTokenVariable,
+		2:  semanticTokenNumber,
+		8:  semanticTokenParameter,
+		9:  semanticTokenKeyword,
+		10: semanticTokenParameter,
+		11: semanticTokenNumber,
+	}
+	for index, tokenType := range want {
+		if tokens[index].tokenType != tokenType {
+			t.Fatalf("token %d type = %d, want %d (%#v)", index, tokens[index].tokenType, tokenType, tokens)
+		}
+	}
+}

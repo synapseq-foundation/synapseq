@@ -151,6 +151,10 @@ func (lc *LoadedContext) Presets() []Preset {
 					Value:     tr.Effect.Value,
 					Intensity: tr.Effect.Intensity.ToPercent(),
 				},
+				Space: Space{
+					Name:  tr.Space.Name.String(),
+					Speed: tr.Space.Speed,
+				},
 				Line: tr.String(),
 			})
 		}

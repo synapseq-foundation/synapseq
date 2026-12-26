@@ -42,18 +42,24 @@ func (r *AudioRenderer) mixChannelSample(ch, frame int) stereoSample {
 func (r *AudioRenderer) applyEffectToMono(ch int, channel *t.Channel, signal *channelSignalState, sample int) stereoSample {
 	if signal.effect.Type == t.EffectShift {
 		left, right := r.effectProcessor.ApplyShift(ch, signal.effect, sample, sample)
-		return applyAmplitude(signal.amplitude, left, right)
+		return r.finishSample(ch, signal, left, right)
 	}
 	left, right := r.effectProcessor.ApplyEffectToMono(channel, signal.effect, signal.waveform, sample)
-	return applyAmplitude(signal.amplitude, left, right)
+	return r.finishSample(ch, signal, left, right)
 }
 
 func (r *AudioRenderer) applyEffectToStereo(ch int, channel *t.Channel, signal *channelSignalState, left, right int) stereoSample {
 	if signal.effect.Type == t.EffectShift {
 		left, right = r.effectProcessor.ApplyShift(ch, signal.effect, left, right)
-		return applyAmplitude(signal.amplitude, left, right)
+		return r.finishSample(ch, signal, left, right)
 	}
 	left, right = r.effectProcessor.ApplyEffectToStereo(channel, signal.effect, signal.waveform, left, right)
+	return r.finishSample(ch, signal, left, right)
+}
+
+// finishSample applies spatial movement and then the channel amplitude.
+func (r *AudioRenderer) finishSample(ch int, signal *channelSignalState, left, right int) stereoSample {
+	left, right = r.spaceProcessor.Apply(ch, signal.space, left, right)
 	return applyAmplitude(signal.amplitude, left, right)
 }
 

@@ -21,6 +21,7 @@ type Builder struct {
 	music       []musicOption
 	waveforms   []waveformOption
 	transitions []transitionOption
+	spaces      []spaceOption
 	options     map[string]string
 	presets     []presetEntry
 	presetNames map[string]int
@@ -45,6 +46,12 @@ type waveformOption struct {
 }
 
 type transitionOption struct {
+	name   string
+	points []float64
+}
+
+// spaceOption holds one custom spatial path as alternating x y points.
+type spaceOption struct {
 	name   string
 	points []float64
 }
@@ -76,6 +83,7 @@ func New(ctx *synapseq.AppContext) (*Builder, error) {
 		music:       make([]musicOption, 0),
 		waveforms:   make([]waveformOption, 0),
 		transitions: make([]transitionOption, 0),
+		spaces:      make([]spaceOption, 0),
 		options:     make(map[string]string),
 		presets:     make([]presetEntry, 0),
 		presetNames: make(map[string]int),
@@ -113,6 +121,13 @@ func (b *Builder) content() string {
 	for _, transition := range b.transitions {
 		fmt.Fprintf(&content, "%s%s %s", opt, t.KeywordOptionTransition, transition.name)
 		for _, point := range transition.points {
+			fmt.Fprintf(&content, " %s", formatWaveformPoint(point))
+		}
+		content.WriteByte('\n')
+	}
+	for _, space := range b.spaces {
+		fmt.Fprintf(&content, "%s%s %s", opt, t.KeywordOptionSpace, space.name)
+		for _, point := range space.points {
 			fmt.Fprintf(&content, " %s", formatWaveformPoint(point))
 		}
 		content.WriteByte('\n')

@@ -121,6 +121,9 @@ func (b *sequenceBuilder) handleTrack(lineNumber int, lineText string, ctx *pars
 	if err := validateWaveformReference(decl.Waveform, decl.WaveformSpan, b.rawOptions.Waveforms); err != nil {
 		return withSource(err, b.sourceFile, lineNumber, lineText)
 	}
+	if err := validateSpaceReference(decl.Space, decl.SpaceSpan, b.rawOptions.Spaces); err != nil {
+		return withSource(err, b.sourceFile, lineNumber, lineText)
+	}
 
 	track, err := buildTrackFromDeclaration(b.sourceFile, lineNumber, lineText, decl)
 	if err != nil {

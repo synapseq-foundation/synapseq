@@ -52,6 +52,16 @@ func (b *Builder) Transition(name string, points ...float64) *Builder {
 	return b
 }
 
+// Space registers a custom spatial path for the sequence. Points are
+// alternating x y values from -100 to 100: x runs left to right and y back to front.
+func (b *Builder) Space(name string, points ...float64) *Builder {
+	b.spaces = append(b.spaces, spaceOption{
+		name:   name,
+		points: append([]float64{}, points...),
+	})
+	return b
+}
+
 func formatWaveformPoint(point float64) string {
 	return strconv.FormatFloat(point, 'f', -1, 64)
 }

@@ -17,6 +17,7 @@ type document struct {
 	Options     options         `json:"options"`
 	Waveforms   []waveform      `json:"waveforms"`
 	Transitions []transition    `json:"transitions"`
+	Spaces      []spacePath     `json:"spaces"`
 	Presets     []preset        `json:"presets"`
 	Timeline    []timelineEntry `json:"timeline"`
 }
@@ -27,6 +28,12 @@ type waveform struct {
 }
 
 type transition struct {
+	Name   string    `json:"name"`
+	Points []float64 `json:"points"`
+}
+
+// spacePath lists points as alternating x y values, as written in the source.
+type spacePath struct {
 	Name   string    `json:"name"`
 	Points []float64 `json:"points"`
 }
@@ -54,7 +61,13 @@ type track struct {
 	SourceName  string     `json:"sourceName"`
 	NoiseSmooth float64    `json:"noiseSmooth"`
 	Effect      effect     `json:"effect"`
+	Space       space      `json:"space"`
 	Line        string     `json:"line"`
+}
+
+type space struct {
+	Name  string  `json:"name"`
+	Speed float64 `json:"speed"`
 }
 
 type effect struct {
@@ -85,6 +98,7 @@ func JSON(sequence *t.Sequence) ([]byte, error) {
 		Options:     sequenceOptions(sequence.Options),
 		Waveforms:   sequenceWaveforms(sequence.Waveforms),
 		Transitions: sequenceTransitions(sequence.Transitions),
+		Spaces:      sequenceSpaces(sequence.Spaces),
 		Presets:     sequencePresets(sequence.Presets),
 		Timeline:    sequenceTimeline(sequence.Periods),
 	}
@@ -112,6 +126,18 @@ func sequenceWaveforms(definitions []t.WaveformDefinition) []waveform {
 			points[index] = t.DenormalizeWaveformPoint(point)
 		}
 		result = append(result, waveform{Name: definition.Name.String(), Points: points})
+	}
+	return result
+}
+
+func sequenceSpaces(definitions []t.SpaceDefinition) []spacePath {
+	result := make([]spacePath, 0, len(definitions))
+	for _, definition := range definitions {
+		points := make([]float64, 0, 2*len(definition.Points))
+		for _, point := range definition.Points {
+			points = append(points, t.DenormalizeSpacePoint(point.X), t.DenormalizeSpacePoint(point.Y))
+		}
+		result = append(result, spacePath{Name: definition.Name.String(), Points: points})
 	}
 	return result
 }
@@ -203,6 +229,7 @@ func convertTrack(index int, src *t.Track) track {
 		SourceName:  src.SourceName,
 		NoiseSmooth: src.NoiseSmooth,
 		Effect:      convertEffect(src.Effect),
+		Space:       space{Name: src.Space.Name.String(), Speed: src.Space.Speed},
 		Line:        src.String(),
 	}
 }

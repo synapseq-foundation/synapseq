@@ -353,3 +353,51 @@ func assertAlmostEqual(ts *testing.T, got, want, tolerance float64) {
 		ts.Fatalf("unexpected value: got %.6f want %.6f", got, want)
 	}
 }
+
+func TestRenderPlanCueRampsSpace(ts *testing.T) {
+	halo := t.Space{Name: t.SpaceHalo, Speed: 10}
+	sweep := t.Space{Name: t.SpaceSweep, Speed: 50}
+	tests := []struct {
+		name      string
+		start     t.Space
+		end       t.Space
+		wantSpeed float64
+	}{
+		{name: "path to path", start: halo, end: sweep, wantSpeed: 10},
+		{name: "path to none", start: halo, end: t.Space{}, wantSpeed: 10},
+		{name: "none to path", start: t.Space{}, end: sweep, wantSpeed: 0},
+		{name: "same path speed ramp", start: halo, end: t.Space{Name: t.SpaceHalo, Speed: 30}, wantSpeed: 20},
+	}
+
+	for _, test := range tests {
+		ts.Run(test.name, func(ts *testing.T) {
+			var period, end t.Period
+			end.Time = 1000
+			period.TrackStart[0] = t.Track{Type: t.TrackPinkNoise, Amplitude: t.AmplitudePercentToRaw(10), Space: test.start}
+			period.TrackEnd[0] = period.TrackStart[0]
+			period.TrackEnd[0].Space = test.end
+
+			channel := compileRenderPlan([]t.Period{period, end}, 44100).cue(0, 500).Channels[0]
+			if channel.SpaceStart != test.start || channel.SpaceEnd != test.end || channel.SpaceAlpha != 0.5 {
+				ts.Fatalf("unexpected space morph: %+v -> %+v at %f", channel.SpaceStart, channel.SpaceEnd, channel.SpaceAlpha)
+			}
+			if channel.Track.Space.Speed != test.wantSpeed {
+				ts.Fatalf("unexpected interpolated speed: got %f, want %f", channel.Track.Space.Speed, test.wantSpeed)
+			}
+		})
+	}
+}
+
+func TestRenderPlanCrossfadeSidesKeepTheirSpace(ts *testing.T) {
+	var period, end t.Period
+	end.Time = 10000
+	period.TrackStart[0] = t.Track{Type: t.TrackPinkNoise, Amplitude: t.AmplitudePercentToRaw(10)}
+	period.TrackEnd[0] = period.TrackStart[0]
+	period.CrossfadeOut[0] = t.TrackCrossfade{Active: true, Track: t.Track{Type: t.TrackPinkNoise, Amplitude: t.AmplitudePercentToRaw(10), Space: t.Space{Name: t.SpaceTunnel, Speed: 30}}}
+
+	channel := compileRenderPlan([]t.Period{period, end}, 44100).cue(0, 9900).Channels[0]
+	want := t.Space{Name: t.SpaceTunnel, Speed: 30}
+	if channel.SpaceStart != want || channel.SpaceEnd != want || channel.SpaceAlpha != 0 {
+		ts.Fatalf("expected fixed tunnel space on crossfade side, got %+v -> %+v at %f", channel.SpaceStart, channel.SpaceEnd, channel.SpaceAlpha)
+	}
+}

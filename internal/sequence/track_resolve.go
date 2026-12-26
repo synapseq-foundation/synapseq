@@ -32,6 +32,7 @@ func buildTrackFromDeclaration(sourceFile string, lineNumber int, lineText strin
 			Value:     decl.EffectValue,
 			Intensity: t.IntensityPercentToRaw(decl.EffectIntensityPercent),
 		},
+		Space: decl.Space,
 	}
 
 	if err := track.Validate(); err != nil {

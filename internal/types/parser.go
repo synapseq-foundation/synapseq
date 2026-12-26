@@ -33,6 +33,8 @@ const (
 	KeywordOptionWaveform = "waveform"
 	// Represents a custom transition option
 	KeywordOptionTransition = "transition"
+	// Represents a custom spatial path option
+	KeywordOptionSpace = "space"
 	// Represents a waveform option
 	KeywordWaveform = "waveform"
 	// Represents a sine wave
@@ -110,6 +112,18 @@ const (
 	KeywordShift = "shift"
 	// Represents a smooth
 	KeywordSmooth = "smooth"
+	// Represents a spatial movement
+	KeywordSpace = "space"
+	// Represents a spatial movement speed
+	KeywordSpeed = "speed"
+	// Represents a circular path around the head
+	KeywordSpaceHalo = "halo"
+	// Represents a figure-eight path around the head
+	KeywordSpaceWings = "wings"
+	// Represents a back-to-front path
+	KeywordSpaceTunnel = "tunnel"
+	// Represents a left-to-right path
+	KeywordSpaceSweep = "sweep"
 )
 
 // ParseOptions stores raw option values parsed from text input
@@ -120,6 +134,7 @@ type ParseOptions struct {
 	Extends     []string
 	Waveforms   []WaveformDefinition
 	Transitions []TransitionDefinition
+	Spaces      []SpaceDefinition
 }
 
 // NewParseOptions creates an empty ParseOptions instance
@@ -157,6 +172,9 @@ func (po *ParseOptions) Merge(other *ParseOptions) {
 	if po.Transitions == nil {
 		po.Transitions = []TransitionDefinition{}
 	}
+	if po.Spaces == nil {
+		po.Spaces = []SpaceDefinition{}
+	}
 
 	maps.Copy(po.Values, other.Values)
 	maps.Copy(po.Ambiance, other.Ambiance)
@@ -164,6 +182,7 @@ func (po *ParseOptions) Merge(other *ParseOptions) {
 	po.Extends = append(po.Extends, other.Extends...)
 	po.Waveforms = append(po.Waveforms, other.Waveforms...)
 	po.Transitions = append(po.Transitions, other.Transitions...)
+	po.Spaces = append(po.Spaces, other.Spaces...)
 }
 
 // Build converts parsed raw options into validated SequenceOptions

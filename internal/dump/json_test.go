@@ -55,12 +55,14 @@ func TestJSONSerializesLoadedSequence(ts *testing.T) {
 		Carrier:   300,
 		Resonance: 10,
 		Effect:    t.Effect{Type: t.EffectOff},
+		Space:     t.Space{Name: "drift", Speed: 12.5},
 	}
 
 	seq := &t.Sequence{
 		Comments:    []string{},
 		Waveforms:   []t.WaveformDefinition{{Name: "pulse", Points: []float64{-1, 0, 1}}},
 		Transitions: []t.TransitionDefinition{{Name: "soft-land", Points: []float64{0, 0.2, 1}}},
+		Spaces:      []t.SpaceDefinition{{Name: "drift", Points: []t.SpacePoint{{X: -1, Y: 0}, {X: 0.5, Y: 1}}}},
 		Options: &t.SequenceOptions{
 			SampleRate: 44100,
 			Volume:     100,
@@ -115,6 +117,15 @@ func TestJSONSerializesLoadedSequence(ts *testing.T) {
 		ts.Fatalf("unexpected custom transition JSON: %#v", transition)
 	}
 
+	spaces := got["spaces"].([]any)
+	if len(spaces) != 1 {
+		ts.Fatalf("expected one custom space, got %d", len(spaces))
+	}
+	space := spaces[0].(map[string]any)
+	if space["name"] != "drift" || !slices.Equal(space["points"].([]any), []any{float64(-100), float64(0), float64(50), float64(100)}) {
+		ts.Fatalf("unexpected custom space JSON: %#v", space)
+	}
+
 	presets := got["presets"].([]any)
 	if len(presets) != 1 {
 		ts.Fatalf("expected 1 preset, got %d", len(presets))
@@ -138,6 +149,10 @@ func TestJSONSerializesLoadedSequence(ts *testing.T) {
 	binauralTrack := alphaTracks[3].(map[string]any)
 	if binauralTrack["index"] != float64(4) || binauralTrack["type"] != "binaural" || binauralTrack["resonance"] != float64(10) {
 		ts.Fatalf("unexpected binaural track: %#v", binauralTrack)
+	}
+
+	if trackSpace := binauralTrack["space"].(map[string]any); trackSpace["name"] != "drift" || trackSpace["speed"] != 12.5 {
+		ts.Fatalf("unexpected binaural space: %#v", trackSpace)
 	}
 
 	effect := musicTrack["effect"].(map[string]any)

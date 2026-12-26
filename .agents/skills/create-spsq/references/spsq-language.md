@@ -45,6 +45,7 @@ Supported top-level forms:
 @music theme
 @waveform softpulse 0 0 20 60 100 60 20 0
 @transition soft-land 0 2 12 42 78 96 100
+@space drift -100 0 0 100 100 0 0 -100
 @extends presets/base
 ```
 
@@ -55,6 +56,7 @@ Supported top-level forms:
 - `.spsc` files use the same options and preset syntax but cannot contain timeline entries or another `@extends`.
 - Custom waveform definitions require 2 through 16384 decimal points in the range `0..100`. Their names are case-sensitive, unique across the merged sequence, and cannot be `sine`, `square`, `triangle`, or `sawtooth` in any letter case.
 - Custom transition definitions require 2 through 256 non-decreasing decimal points in `0..100`, beginning at `0` and ending at `100`. Names are case-sensitive, unique across the merged sequence, and cannot be `steady`, `ease-in`, `ease-out`, or `smooth` in any letter case.
+- Custom space definitions require 2 through 256 `x y` pairs, each value in `-100..100`. Names are case-sensitive, unique across the merged sequence, and cannot be `halo`, `wings`, `tunnel`, or `sweep` in any letter case.
 
 Local paths:
 
@@ -181,6 +183,28 @@ Ambiance and music support `pan`, `modulation`, `doppler`, and `shift`. Their so
 
 For `pan`, intensity is the dry/wet percentage: `0` preserves the original stereo signal and `100` applies the full waveform-driven pan. For `shift`, the effect value is the total separation in Hz. The wet left side moves by `+value/2` and the wet right side by `-value/2`; intensity is the dry/wet percentage. The wet pair is derived from mono. On a pure sine, fully wet shift approaches a pair with the declared separation; partial intensity retains the dry carrier. Non-sine harmonics each move by a fixed Hz offset. Monaural and isochronic tracks shift their complete mono signal. On binaural tracks, the dry portion preserves the original pair while the wet portion combines both channels before shifting and may produce multiple components. On white noise, the result may be heard mainly as stereo decorrelation. Prefer modest values and intensity because complex material can become colored and frequency-band edges can alias.
 
+### Spatial movement (`space`)
+
+```spsq
+@space drift -100 0 0 100 100 0 0 -100
+
+focus
+  tone 300 binaural 10 effect modulation 10 intensity 40 space halo speed 3.5 amplitude 25
+  noise pink smooth 20 space drift speed 40 amplitude 4.5
+  ambiance rain space sweep speed 10 amplitude 20
+  music bed space tunnel speed 5 amplitude 15
+```
+
+`space NAME speed VALUE` is optional on every track type (tone, noise, ambiance, music) and always comes immediately before `amplitude`, after any `smooth` or `effect ... intensity ...`. It moves the track along a closed path around the listener with HRTF rendering (MIT KEMAR, horizontal plane; no elevation).
+
+- Built-in paths: `halo` (circle around the head), `wings` (figure eight), `tunnel` (back to front and back), `sweep` (left to right and back).
+- `@space NAME x y x y ...` declares a custom path. `x` is `-100` (left) to `100` (right), `y` is `-100` (behind) to `100` (in front), and `0 0` is the centre of the head. Values come in pairs, 2 through 256 points, and the last point joins the first.
+- `speed` is `0` through `100` on an exponential scale: `0` is one cycle per 120 seconds, `50` about one cycle per 7.7 seconds, `100` two cycles per second. Slow values (roughly `0`-`30`) suit long sessions.
+- Distance changes level: `amplitude` is the level at the centre of the head (`0 0`), and the path edge (distance 100) is 6 dB quieter, so `halo` and `wings` points at the edge play about 6 dB below `amplitude` and paths through the centre swell as they pass. Sources behind the listener are also slightly darker and sources in front slightly brighter, which strengthens the front/back cue. Front/back remains weaker than left/right, and weakest on low pure tones; prefer noise, ambiance, or music for `tunnel`.
+- HRTF treats the track as a single point source, so the track is summed to mono before placement. On `binaural` tracks both carriers then reach both ears and the beat becomes acoustic (monaural-like) instead of binaural. On `pan` and `shift` effects the stereo movement is mostly lost. `modulation` and `doppler` are unaffected. These combinations are accepted, not rejected.
+- Between periods of the same track, `space` ramps like `waveform` (following the transition and steps): path to path blends positions, path to none glides the source into the centre of the head and back to the original signal, none to path glides out from the centre, and `speed` interpolates. A track type or source change still uses the boundary crossfade, each side keeping its own `space`. `silence` inherits the neighbouring `space`.
+- Track overrides (`track N ...`) cannot change `space`; use a direct preset.
+
 ## Values and limits
 
 - Floats must be ordinary decimal tokens. Scientific notation, `NaN`, and `Inf` are rejected.
@@ -189,6 +213,7 @@ For `pan`, intensity is the dry/wet percentage: `0` preserves the original stere
 - Binaural and monaural beat values must be less than twice the carrier so the lower component remains positive.
 - Noise smoothness: `0` through `100`.
 - Effect values: greater than or equal to `0`.
+- Space speed: `0` through `100`; space points: `-100` through `100`.
 - A direct preset can allocate at most 16 tracks. Keep a template at 15 or fewer if all tracks may need overrides because override index 16 is not accepted by the current parser.
 
 The parser validates ranges, not psychoacoustic suitability. Choose modest amplitudes and parameter motion unless the user specifies exact settings.
@@ -326,4 +351,6 @@ focus
 - Excessive steps: reduce them or lengthen the following interval.
 - Unexpected extra tokens: restore the exact token order; arbitrary inline comments are not supported.
 - An unknown, duplicate, or built-in custom waveform name: declare one unique non-built-in name at the top and reference its exact spelling.
+- `space` after `amplitude`, before `effect`, without `speed`, or repeated: write `... [effect ... intensity N] space NAME speed N amplitude N`.
+- An unknown, duplicate, or built-in custom space name, or an odd number of `@space` values: declare unique non-built-in names with complete `x y` pairs.
 - Spaces in paths: use a path without spaces because quoting does not exist.
