@@ -19,7 +19,7 @@ func TestWithPlaybackControls(t *testing.T) {
 	}{
 		{"none", base, audiostatus.NoPlaybackControls},
 		{"stop", base.WithPlaybackControls(false), audiostatus.StopControl},
-		{"stop and pause", base.WithPlaybackControls(true), audiostatus.StopAndPauseControls},
+		{"keyboard", base.WithPlaybackControls(true), audiostatus.KeyboardControls},
 	} {
 		if got := tc.ctx.playbackControls(); got != tc.want {
 			t.Errorf("%s: got %d, want %d", tc.name, got, tc.want)

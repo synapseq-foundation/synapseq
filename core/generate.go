@@ -93,8 +93,8 @@ func (ac *AppContext) playbackControls() audiostatus.PlaybackControls {
 	switch {
 	case !ac.playbackKeys.enabled:
 		return audiostatus.NoPlaybackControls
-	case ac.playbackKeys.pause:
-		return audiostatus.StopAndPauseControls
+	case ac.playbackKeys.keys:
+		return audiostatus.KeyboardControls
 	default:
 		return audiostatus.StopControl
 	}

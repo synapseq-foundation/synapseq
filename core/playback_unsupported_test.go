@@ -24,3 +24,11 @@ func TestPlayUnsupportedWithoutPlayableTag(t *testing.T) {
 		t.Fatalf("expected unsupported playback error, got %v", err)
 	}
 }
+
+func TestUnsupportedPlaybackVolume(t *testing.T) {
+	var p Playback
+	p.SetVolume(10)
+	if p.Volume() != MaxPlaybackVolume {
+		t.Fatalf("got %d, want %d", p.Volume(), MaxPlaybackVolume)
+	}
+}

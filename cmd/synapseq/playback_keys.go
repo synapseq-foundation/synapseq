@@ -37,17 +37,17 @@ func isTerminalInput(input *os.File) bool {
 	return term.IsTerminal(int(input.Fd()))
 }
 
-// Run calls togglePause for each space key until reading input fails. The CLI
-// exits right after playback, so a Run blocked in Read is not waited for.
-func (k *playbackKeys) Run(togglePause func()) {
+// Run calls handle for each key byte until reading input fails. The CLI exits
+// right after playback, so a Run blocked in Read is not waited for.
+func (k *playbackKeys) Run(handle func(key byte)) {
 	buf := make([]byte, 1)
 	for {
 		n, err := k.input.Read(buf)
 		if err != nil {
 			return
 		}
-		if n == 1 && buf[0] == ' ' {
-			togglePause()
+		if n == 1 {
+			handle(buf[0])
 		}
 	}
 }

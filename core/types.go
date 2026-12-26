@@ -34,7 +34,7 @@ type AppContext struct {
 // playbackKeys records which playback key hints the progress bar shows.
 type playbackKeys struct {
 	enabled bool
-	pause   bool
+	keys    bool
 }
 
 // AIOptions configures a model used to generate SPSQ text. Empty Model and

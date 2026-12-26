@@ -69,6 +69,7 @@ type Playback struct {
 	mu     sync.Mutex
 	paused bool
 	closed bool
+	volume int
 }
 
 // StartPlayback starts playing the sequence in real time on the default audio
@@ -101,7 +102,7 @@ func (lc *LoadedContext) StartPlayback(ctx context.Context) (*Playback, error) {
 
 	// The pipe gives backpressure: rendering only advances as the device consumes audio.
 	pr, pw := io.Pipe()
-	p := &Playback{renderer: renderer, pipe: pr, renderErr: make(chan error, 1), done: make(chan struct{})}
+	p := &Playback{renderer: renderer, pipe: pr, renderErr: make(chan error, 1), done: make(chan struct{}), volume: MaxPlaybackVolume}
 	go func() {
 		err := renderer.RenderRaw(pw)
 		pw.CloseWithError(err)
@@ -137,6 +138,29 @@ func (p *Playback) Resume() {
 	p.player.Play()
 	p.paused = false
 	p.renderer.SetPaused(false)
+}
+
+// SetVolume sets the playback volume as a percentage of the sequence volume,
+// from 0 (mute) to MaxPlaybackVolume; values outside that range are clamped. It
+// takes effect immediately, also while paused, and never changes the sequence's
+// own @volume.
+func (p *Playback) SetVolume(percent int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	percent = clampPlaybackVolume(percent)
+	if p.closed || p.volume == percent {
+		return
+	}
+	p.volume = percent
+	p.player.SetVolume(float64(percent) / MaxPlaybackVolume)
+	p.renderer.SetPlaybackVolume(percent)
+}
+
+// Volume reports the playback volume percentage.
+func (p *Playback) Volume() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.volume
 }
 
 // Paused reports whether playback is paused.
