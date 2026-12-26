@@ -183,7 +183,8 @@ Spatial movement:
 - high `speed` (roughly above `75`, faster than a cycle every ~4.6 seconds) over long periods can feel busy or fatiguing; slow values (up to about `40`, roughly 100 seconds per cycle or slower) suit sustained sessions;
 - several tracks on the same path and speed move together and can read as one object; review whether that is intended or whether paths, speeds, or start states should differ;
 - warn when full-scale bright material (for example `noise white` above about amplitude `70`) uses `space`, because filtering can raise peaks into clipping;
-- `space` changes between periods of the same track ramp with the period transition; only track type or source changes crossfade.
+- `space` changes between periods of the same track ramp with the period transition; only track type or source changes crossfade;
+- Lossy Bluetooth codecs (AAC, SBC) can add a grainy, bubbling texture to spatialized sound, most audibly on noise, because the two ears' signals differ; the rendered file itself is clean. Recommend wired headphones for judging or enjoying `space`, and do not treat that texture as a sequence defect.
 
 Do not invent unsupported codecs, effects, source types, or implied parameters.
 
