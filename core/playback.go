@@ -1,0 +1,21 @@
+// Copyright (C) 2026 SynapSeq Contributors
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package core
+
+import "context"
+
+// Play plays the sequence in real time on the default audio output device and
+// blocks until playback finishes, rendering fails, or ctx is canceled, in which
+// case it returns ctx.Err().
+//
+// Native playback is available only in builds with the "playable" tag; other
+// builds return an error.
+func (lc *LoadedContext) Play(ctx context.Context) error {
+	playback, err := lc.StartPlayback(ctx)
+	if err != nil {
+		return err
+	}
+	return playback.Wait()
+}

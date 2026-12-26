@@ -28,6 +28,13 @@ type AppContext struct {
 	statusOutput   io.Writer
 	statusColors   bool
 	statusProgress bool
+	playbackKeys   playbackKeys
+}
+
+// playbackKeys records which playback key hints the progress bar shows.
+type playbackKeys struct {
+	enabled bool
+	pause   bool
 }
 
 // AIOptions configures a model used to generate SPSQ text. Empty Model and

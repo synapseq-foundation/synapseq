@@ -388,6 +388,8 @@ This package should remain thin. It wraps process invocation and streaming, not 
 
 `LoadedContext.Play(ctx)` in `core` plays a sequence in real time through Oto (`github.com/ebitengine/oto/v3`). It pipes `Stream()` into an Oto player, so rendering advances only as the audio device consumes samples. It is compiled only with the `playable` build tag (`core/play.go`); other builds use a stub that returns an error (`core/play_unsupported.go`).
 
+`LoadedContext.StartPlayback(ctx)` returns a `*Playback` with `Pause`, `Resume`, `Paused`, and `Wait`; `Play` is `StartPlayback` followed by `Wait`. Pausing pauses the Oto player, so the pipe blocks rendering and the progress bar and verbose output freeze. `AudioRenderer.SetPaused` marks the progress bar `paused`. `AppContext.WithPlaybackControls(pause)` adds the key hints to its bottom border; the CLI sets it for every `-play`, with the Ctrl+C stop hint for ffplay and native playback, and the space hint only for native playback with a terminal on stdin. When stdin is a terminal, the CLI reads the space key in cbreak mode (`cmd/synapseq/playback_keys.go`, `terminal_*.go`): no line buffering or echo, while Ctrl+C still raises an interrupt that cancels playback.
+
 The Makefile sets `PLAYABLE=true` by default. `make build PLAYABLE=false` produces a binary whose `-play` uses ffplay through `external`. The CLI checks `info.NativePlayback` to choose the playback path, the `-doctor` playback check, and help text. Oto needs no cgo on macOS, Windows, or Linux; on Linux it needs PulseAudio/PipeWire or `libasound.so.2` at runtime.
 
 ## Public API Surface

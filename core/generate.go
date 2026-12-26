@@ -9,6 +9,7 @@ import (
 	"io"
 
 	"github.com/synapseq-foundation/synapseq/v4/internal/audio"
+	audiostatus "github.com/synapseq-foundation/synapseq/v4/internal/audio/status"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 )
 
@@ -40,16 +41,17 @@ func (lc *LoadedContext) renderableSequence() (*t.Sequence, error) {
 
 func (lc *LoadedContext) buildAudioRendererOptions(sequence *t.Sequence) *audio.AudioRendererOptions {
 	return &audio.AudioRendererOptions{
-		SampleRate:   sequence.Options.SampleRate,
-		Volume:       sequence.Options.Volume,
-		Ambiance:     sequence.Options.Ambiance,
-		Music:        sequence.Options.Music,
-		StatusOutput: lc.appCtx.statusOutput,
-		Colors:       lc.appCtx.statusColors,
-		Progress:     lc.appCtx.statusProgress,
-		Waveforms:    sequence.Waveforms,
-		Transitions:  sequence.Transitions,
-		Spaces:       sequence.Spaces,
+		SampleRate:       sequence.Options.SampleRate,
+		Volume:           sequence.Options.Volume,
+		Ambiance:         sequence.Options.Ambiance,
+		Music:            sequence.Options.Music,
+		StatusOutput:     lc.appCtx.statusOutput,
+		Colors:           lc.appCtx.statusColors,
+		Progress:         lc.appCtx.statusProgress,
+		PlaybackControls: lc.appCtx.playbackControls(),
+		Waveforms:        sequence.Waveforms,
+		Transitions:      sequence.Transitions,
+		Spaces:           sequence.Spaces,
 	}
 }
 
@@ -84,4 +86,16 @@ func (lc *LoadedContext) Stream(data io.Writer) error {
 	}
 
 	return nil
+}
+
+// playbackControls maps the AppContext playback key hints to the progress bar.
+func (ac *AppContext) playbackControls() audiostatus.PlaybackControls {
+	switch {
+	case !ac.playbackKeys.enabled:
+		return audiostatus.NoPlaybackControls
+	case ac.playbackKeys.pause:
+		return audiostatus.StopAndPauseControls
+	default:
+		return audiostatus.StopControl
+	}
 }
