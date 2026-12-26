@@ -16,8 +16,11 @@ SynapSeq is a text-driven audio sequencer for brainwave entrainment, written in 
 # Run all tests
 make test
 
-# Build CLI binary
+# Build CLI binary (native Oto playback via -tags=playable by default)
 make build
+
+# Build legacy binary whose -play uses ffplay
+make build PLAYABLE=false
 
 # Cross-platform builds
 make build-macos
@@ -52,7 +55,7 @@ make clean
 | `internal/preset` | Preset resolution and helpers |
 | `internal/resource` | File access abstraction |
 | `internal/nameref` | Name validation and reference handling |
-| `external` | ffplay and ffmpeg integration |
+| `external` | ffplay and ffmpeg integration (ffplay playback only in builds without `playable`) |
 
 ## Architectural Invariants
 

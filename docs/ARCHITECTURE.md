@@ -384,6 +384,12 @@ The `external` package is a small adapter layer for ffplay and ffmpeg.
 
 This package should remain thin. It wraps process invocation and streaming, not core rendering policy.
 
+## Native Playback
+
+`LoadedContext.Play(ctx)` in `core` plays a sequence in real time through Oto (`github.com/ebitengine/oto/v3`). It pipes `Stream()` into an Oto player, so rendering advances only as the audio device consumes samples. It is compiled only with the `playable` build tag (`core/play.go`); other builds use a stub that returns an error (`core/play_unsupported.go`).
+
+The Makefile sets `PLAYABLE=true` by default. `make build PLAYABLE=false` produces a binary whose `-play` uses ffplay through `external`. The CLI checks `info.NativePlayback` to choose the playback path, the `-doctor` playback check, and help text. Oto needs no cgo on macOS, Windows, or Linux; on Linux it needs PulseAudio/PipeWire or `libasound.so.2` at runtime.
+
 ## Public API Surface
 
 The public Go API should continue to revolve around the following mental model:

@@ -5,11 +5,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
 
 	synapseq "github.com/synapseq-foundation/synapseq/v4/core"
 	"github.com/synapseq-foundation/synapseq/v4/internal/cli"
+	"github.com/synapseq-foundation/synapseq/v4/internal/diag"
+	"github.com/synapseq-foundation/synapseq/v4/internal/info"
 )
 
 // OutputOptions defines options for processing sequence output
@@ -60,9 +64,23 @@ func processSequenceOutput(loadedCtx *synapseq.LoadedContext, opts *outputOption
 		}
 	}
 
-	// --- Handle Play using external ffplay
+	// --- Handle Play: native real-time playback, or ffplay in builds without the playable tag
 	if opts.Play {
-		return externalPlay(opts.FFplayPath, loadedCtx)
+		if !info.NativePlayback {
+			return externalPlay(opts.FFplayPath, loadedCtx)
+		}
+
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+
+		if err := loadedCtx.Play(ctx); err != nil {
+			if ctx.Err() != nil {
+				return diag.Wrap(diag.KindIO, "playback was canceled", ctx.Err())
+			}
+			return diag.Wrap(diag.KindIO, "native playback failed", err)
+		}
+
+		return nil
 	}
 
 	// --- Handle MP3 output using external ffmpeg

@@ -1,0 +1,23 @@
+// Copyright (C) 2026 SynapSeq Contributors
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//go:build !playable
+
+package core
+
+import (
+	"context"
+	"errors"
+	"testing"
+)
+
+func TestPlayUnsupportedWithoutPlayableTag(t *testing.T) {
+	loaded, err := NewAppContext().LoadContent("alpha\n  tone 100 binaural 1 amplitude 1\n00:00:00 alpha\n00:00:01 alpha\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := loaded.Play(context.Background()); !errors.Is(err, errPlaybackUnsupported) {
+		t.Fatalf("expected unsupported playback error, got %v", err)
+	}
+}
