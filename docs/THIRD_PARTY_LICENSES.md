@@ -6,6 +6,9 @@ terms:
 
 - **[fatih/color](https://github.com/fatih/color)** - MIT; colorized terminal output.
 - **[beep](https://github.com/gopxl/beep)** - MIT; audio encoding and decoding.
+- **[oto](https://github.com/ebitengine/oto)** - Apache 2.0; native real-time audio playback.
+- **[purego](https://github.com/ebitengine/purego)** - Apache 2.0; native library calls without cgo, used by oto.
+- **[pulse](https://github.com/jfreymuth/pulse)** - MIT; PulseAudio client, used by oto on Linux and BSD.
 - **[golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys)** - BSD 3-Clause; platform-specific system integration.
 - **[go-colorable](https://github.com/mattn/go-colorable)** - MIT; cross-platform ANSI color support.
 - **[go-isatty](https://github.com/mattn/go-isatty)** - MIT; terminal capability detection.

@@ -84,7 +84,18 @@ in-memory source:
 Output methods:
   - loaded.WAV("output.wav") writes a WAV file
   - loaded.Stream(writer) writes raw PCM to an io.Writer
+  - loaded.Play(ctx) plays in real time on the default audio output device
   - loaded.JSON() returns JSON dump bytes
+
+# Native Playback
+
+LoadedContext.Play renders the sequence and plays it in real time through Oto
+(github.com/ebitengine/oto/v3). It blocks until playback ends, rendering fails,
+or ctx is canceled. Native playback is compiled only with the "playable" build
+tag (go build -tags=playable); other builds return an error from Play. The
+audio device is opened once per process, so a process can play at only one
+sample rate. On Linux and BSD, a PulseAudio-compatible server (PulseAudio or
+PipeWire) or libasound.so.2 must be available at runtime; no cgo is required.
 
 # AI Generation
 

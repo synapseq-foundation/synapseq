@@ -14,6 +14,7 @@ import (
 	"github.com/fatih/color"
 	synapseq "github.com/synapseq-foundation/synapseq/v4/core"
 	"github.com/synapseq-foundation/synapseq/v4/internal/cli"
+	"github.com/synapseq-foundation/synapseq/v4/internal/info"
 	"github.com/synapseq-foundation/synapseq/v4/sbg"
 )
 
@@ -192,6 +193,9 @@ func TestRunSBGConversionStreamsPCMWhenMP3TargetsStandardOutput(t *testing.T) {
 }
 
 func TestRunSBGConversionPlaysWithoutWritingSequence(t *testing.T) {
+	if info.NativePlayback {
+		t.Skip("ffplay playback is used only in builds without the playable tag")
+	}
 	dir := t.TempDir()
 	inputPath := filepath.Join(dir, "session.sbg")
 	if err := os.WriteFile(inputPath, []byte("alpha: 300+10/20\noff: -\n00:00:00 alpha\n+00:00:01 off\n"), 0o600); err != nil {

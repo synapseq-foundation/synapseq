@@ -33,6 +33,13 @@ GO_METADATA     := -X github.com/synapseq-foundation/synapseq/v4/internal/info.V
 GO_BUILD_FLAGS  := -ldflags="-s -w $(GO_METADATA)"
 MAIN 		    := ./cmd/synapseq
 
+# Native real-time playback (Oto). Set PLAYABLE=false to build the legacy ffplay-only binary.
+PLAYABLE        ?= true
+comma           := ,
+PLAYABLE_TAG    := $(if $(filter true,$(PLAYABLE)),playable)
+GO_TAGS         := $(if $(PLAYABLE_TAG),-tags=$(PLAYABLE_TAG))
+GO_WINDOWS_TAGS := -tags=windows$(if $(PLAYABLE_TAG),$(comma)$(PLAYABLE_TAG))
+
 .PHONY: all build clean test build-windows-amd64 build-windows-arm64 \
 		build-linux-amd64 build-linux-arm64 \
 		build-macos install
@@ -44,34 +51,34 @@ prepare:
 
 # Windows resource file generation
 windows-res-amd64:
-	go run $(GO_VERSION_INFO_CMD) $(GO_VERSION_INFO_CMD_ARGS) -64 -o cmd/synapseq/synapseq.syso
+	go run $(GO_VERSION_INFO_CMD) $(GO_VERSION_INFO_CMD_ARGS) -64 -o cmd/synapseq/synapseq_windows_amd64.syso
 
 windows-res-arm64:
-	go run $(GO_VERSION_INFO_CMD) $(GO_VERSION_INFO_CMD_ARGS) -arm -o cmd/synapseq/synapseq.syso
+	go run $(GO_VERSION_INFO_CMD) $(GO_VERSION_INFO_CMD_ARGS) -arm -o cmd/synapseq/synapseq_windows_arm64.syso
 
 test:
-	go test -v ./...
+	go test $(GO_TAGS) -v ./...
 
 build: prepare
-	go build $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME) $(MAIN)
+	go build $(GO_TAGS) $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME) $(MAIN)
 
 # Windows builds
 build-windows-amd64: prepare windows-res-amd64
-	GOOS=windows GOARCH=amd64 go build -tags=windows $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME)-windows-amd64.exe $(MAIN)
+	GOOS=windows GOARCH=amd64 go build $(GO_WINDOWS_TAGS) $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME)-windows-amd64.exe $(MAIN)
 
 build-windows-arm64: prepare windows-res-arm64
-	GOOS=windows GOARCH=arm64 go build -tags=windows $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME)-windows-arm64.exe $(MAIN)
+	GOOS=windows GOARCH=arm64 go build $(GO_WINDOWS_TAGS) $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME)-windows-arm64.exe $(MAIN)
 
 # Linux builds
 build-linux-amd64: prepare
-	GOOS=linux GOARCH=amd64 go build $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME)-linux-amd64 $(MAIN)
+	GOOS=linux GOARCH=amd64 go build $(GO_TAGS) $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME)-linux-amd64 $(MAIN)
 
 build-linux-arm64: prepare
-	GOOS=linux GOARCH=arm64 go build $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME)-linux-arm64 $(MAIN)
+	GOOS=linux GOARCH=arm64 go build $(GO_TAGS) $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME)-linux-arm64 $(MAIN)
 
 # macOS builds
 build-macos: prepare
-	GOOS=darwin GOARCH=arm64 go build $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME)-macos-arm64 $(MAIN)
+	GOOS=darwin GOARCH=arm64 go build $(GO_TAGS) $(GO_BUILD_FLAGS) -o $(BIN_DIR)/$(BIN_NAME)-macos-arm64 $(MAIN)
 
 # POSIX installation
 install:

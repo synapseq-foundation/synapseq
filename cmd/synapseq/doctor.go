@@ -11,7 +11,11 @@ import (
 	"os/exec"
 
 	"github.com/synapseq-foundation/synapseq/v4/internal/cli"
+	"github.com/synapseq-foundation/synapseq/v4/internal/info"
 )
+
+// nativePlaybackCheckName labels the built-in playback engine in doctor output.
+const nativePlaybackCheckName = "native playback (built-in)"
 
 type ToolCheck struct {
 	Name      string
@@ -21,15 +25,21 @@ type ToolCheck struct {
 }
 
 func DoctorCategories() map[string][]string {
-	return map[string][]string{
-		"Export":   {"ffmpeg"},
-		"Playback": {"ffplay"},
+	categories := map[string][]string{
+		"Export": {"ffmpeg"},
 	}
+	if !info.NativePlayback {
+		categories["Playback"] = []string{"ffplay"}
+	}
+	return categories
 }
 
 func Doctor() []ToolCheck {
 	categories := DoctorCategories()
 	var checks []ToolCheck
+	if info.NativePlayback {
+		checks = append(checks, ToolCheck{Name: nativePlaybackCheckName, Category: "Playback", Installed: true})
+	}
 
 	for category, tools := range categories {
 		for _, tool := range tools {
