@@ -48,6 +48,10 @@ type channelState struct {
 	delayCursor int
 	delayFrom   [hrirEars]float64
 	delayTo     [hrirEars]float64
+
+	// Distance gain of the side signal, gliding between kernel updates.
+	sideFrom float64
+	sideTo   float64
 }
 
 // Processor renders HRTF spatial movement for every sequencer channel.
@@ -77,13 +81,15 @@ func NewProcessor(sampleRate int, registry *Registry) *Processor {
 	return processor
 }
 
-// Apply moves one stereo sample along the channel path. The signal is summed to
-// mono, because HRTF models a single point source, convolved with the
-// minimum-phase response for the current position, and delayed per ear by the
-// interaural arrival time. Channels without space are returned unchanged.
+// Apply moves one stereo sample along the channel path. The mid signal
+// (L+R)/2 is the moving point source: it is convolved with the minimum-phase
+// response for the current position and delayed per ear by the interaural
+// arrival time. The side signal (L-R)/2 stays on its ears, scaled by the
+// distance gain, so binaural beats and stereo width survive. Channels without
+// space are returned unchanged.
 //
 // When a path starts or stops, the source glides from the centre of the head,
-// where the output equals the mono input exactly, so the spatial and original
+// where the output equals the stereo input exactly, so the spatial and original
 // signals are never mixed out of time.
 func (p *Processor) Apply(ch int, morph Morph, left, right int) (int, int) {
 	if !morph.Active() {
@@ -93,6 +99,7 @@ func (p *Processor) Apply(ch int, morph Morph, left, right int) (int, int) {
 	state := &p.states[ch]
 	taps := p.registry.hrir.taps
 	mono := (float64(left) + float64(right)) / 2
+	side := (float64(left) - float64(right)) / 2
 	state.history[state.cursor] = mono
 	state.history[state.cursor+taps] = mono
 
@@ -101,20 +108,17 @@ func (p *Processor) Apply(ch int, morph Morph, left, right int) (int, int) {
 		p.updateKernel(state, morph, wet)
 	}
 
-	var coreLeft, coreRight float64
-	newest := state.cursor + taps
-	kernelLeft, kernelRight := state.kernel[0], state.kernel[1]
-	stepLeft, stepRight := state.kernelStep[0], state.kernelStep[1]
-	for tap := range taps {
-		sample := state.history[newest-tap]
-		coreLeft += sample * kernelLeft[tap]
-		coreRight += sample * kernelRight[tap]
-		kernelLeft[tap] += stepLeft[tap]
-		kernelRight[tap] += stepRight[tap]
-	}
+	coreLeft, coreRight := state.convolve(taps)
+
+	// The side signal, which carries binaural beats and stereo width, stays
+	// on its own ears and only follows the distance. It shares each ear's
+	// delay, so it stays aligned with the spatialized mid.
+	progress := float64(state.frames) / kernelUpdateFrames
+	side *= state.sideFrom + (state.sideTo-state.sideFrom)*progress
+	coreLeft += side
+	coreRight -= side
 
 	// Delays glide linearly between kernel updates so arrival times never jump.
-	progress := float64(state.frames) / kernelUpdateFrames
 	outLeft := p.delayed(state, 0, coreLeft, state.delayFrom[0]+(state.delayTo[0]-state.delayFrom[0])*progress)
 	outRight := p.delayed(state, 1, coreRight, state.delayFrom[1]+(state.delayTo[1]-state.delayFrom[1])*progress)
 	state.delayCursor = (state.delayCursor + 1) % p.delaySize
@@ -124,10 +128,24 @@ func (p *Processor) Apply(ch int, morph Morph, left, right int) (int, int) {
 	state.phase += SpeedToHz(speed) / float64(p.sampleRate)
 	state.phase -= math.Floor(state.phase)
 
-	// Restore the original stereo image as the path fades out at the centre.
-	dry := 1 - wet
-	return int(math.Round(outLeft + (float64(left)-mono)*dry)),
-		int(math.Round(outRight + (float64(right)-mono)*dry))
+	return int(math.Round(outLeft)), int(math.Round(outRight))
+}
+
+// convolve filters the mono history with each ear's core and slides the core
+// one step toward its next target.
+func (state *channelState) convolve(taps int) (float64, float64) {
+	var left, right float64
+	history := state.history[state.cursor+1 : state.cursor+taps+1]
+	kernelLeft, kernelRight := state.kernel[0][:taps], state.kernel[1][:taps]
+	stepLeft, stepRight := state.kernelStep[0][:taps], state.kernelStep[1][:taps]
+	for tap := range taps {
+		sample := history[taps-1-tap]
+		left += sample * kernelLeft[tap]
+		right += sample * kernelRight[tap]
+		kernelLeft[tap] += stepLeft[tap]
+		kernelRight[tap] += stepRight[tap]
+	}
+	return left, right
 }
 
 // updateKernel recomputes the core and delay targets for the current position.
@@ -149,12 +167,13 @@ func (p *Processor) updateKernel(state *channelState, morph Morph, wet float64) 
 			state.kernelStep[ear][tap] = (target - state.kernel[ear][tap]) / kernelUpdateFrames
 		}
 	}
+	sideGain := distanceGain(radius)
 	if state.ready {
-		state.delayFrom = state.delayTo
+		state.delayFrom, state.sideFrom = state.delayTo, state.sideTo
 	} else {
-		state.delayFrom = delays
+		state.delayFrom, state.sideFrom = delays, sideGain
 	}
-	state.delayTo = delays
+	state.delayTo, state.sideTo = delays, sideGain
 	state.ready = true
 }
 
@@ -219,8 +238,8 @@ func (p *Processor) position(morph Morph, phase float64) (float64, float64) {
 	}
 }
 
-// wetAndSpeed returns the spatial mix amount and movement speed for the ramp.
-// A path that starts or stops crossfades between the original and spatial signal.
+// wetAndSpeed returns how far from the centre the ramp places the source (0 to 1)
+// and its movement speed. A path that starts or stops glides through the centre.
 func (morph Morph) wetAndSpeed() (float64, float64) {
 	switch {
 	case morph.Start.Active() && morph.End.Active():

@@ -87,8 +87,11 @@ func TestBuiltinPathsStayInRange(ts *testing.T) {
 }
 
 func TestSpeedToHz(ts *testing.T) {
-	if got := SpeedToHz(0); math.Abs(got-1.0/120) > 1e-12 {
-		ts.Errorf("speed 0: expected 1/120 Hz, got %g", got)
+	if got := SpeedToHz(0); math.Abs(got-1.0/3600) > 1e-12 {
+		ts.Errorf("speed 0: expected 1/3600 Hz, got %g", got)
+	}
+	if got := 1 / SpeedToHz(50); math.Abs(got-42.43) > 0.01 {
+		ts.Errorf("speed 50: expected a cycle every 42.43 s, got %g s", got)
 	}
 	if got := SpeedToHz(100); math.Abs(got-2) > 1e-12 {
 		ts.Errorf("speed 100: expected 2 Hz, got %g", got)
@@ -433,6 +436,50 @@ func TestSincDelayIsExactOnWholeSamplesAndFlatInTreble(t *testing.T) {
 		}
 		if swing := high - low; swing > 0.5 {
 			t.Fatalf("%v Hz response swings %.2f dB across fractions, want <= 0.5 dB", frequency, swing)
+		}
+	}
+}
+
+func TestProcessorKeepsBinauralCarriersOnTheirEars(ts *testing.T) {
+	sampleRate := 44100
+	positions := map[string]t.SpacePoint{"front": {Y: 1}, "right": {X: 1}, "left": {X: -1}, "back": {Y: -1}}
+	var definitions []t.SpaceDefinition
+	for name, point := range positions {
+		definitions = append(definitions, t.SpaceDefinition{Name: t.SpaceName(name), Points: []t.SpacePoint{point, point}})
+	}
+	registry := mustCompile(ts, sampleRate, definitions...)
+
+	level := func(samples []float64, frequency float64) float64 {
+		var c, s float64
+		for i, v := range samples {
+			phase := 2 * math.Pi * frequency * float64(i) / float64(sampleRate)
+			c += v * math.Cos(phase)
+			s += v * math.Sin(phase)
+		}
+		return 20 * math.Log10(math.Hypot(c, s))
+	}
+
+	for _, carrier := range []float64{200, 400, 800} {
+		for name := range positions {
+			processor := NewProcessor(sampleRate, registry)
+			morph := Morph{Start: t.Space{Name: t.SpaceName(name)}, End: t.Space{Name: t.SpaceName(name)}}
+			leftCarrier, rightCarrier := carrier, carrier+10
+			var left, right []float64
+			for i := range 2 * sampleRate {
+				l := 200000 * math.Sin(2*math.Pi*leftCarrier*float64(i)/float64(sampleRate))
+				r := 200000 * math.Sin(2*math.Pi*rightCarrier*float64(i)/float64(sampleRate))
+				outLeft, outRight := processor.Apply(0, morph, int(math.Round(l)), int(math.Round(r)))
+				if i >= sampleRate {
+					left = append(left, float64(outLeft))
+					right = append(right, float64(outRight))
+				}
+			}
+			leftSeparation := level(left, leftCarrier) - level(left, rightCarrier)
+			rightSeparation := level(right, rightCarrier) - level(right, leftCarrier)
+			if leftSeparation < 8 || rightSeparation < 8 {
+				ts.Errorf("%v Hz at %s: own carrier only %.1f dB (left) and %.1f dB (right) above the other, want >= 8 dB",
+					carrier, name, leftSeparation, rightSeparation)
+			}
 		}
 	}
 }

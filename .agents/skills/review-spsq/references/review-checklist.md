@@ -179,9 +179,8 @@ Check:
 
 Spatial movement:
 
-- `space` is HRTF placement of a mono sum of the track. On a `binaural` track, warn that the result is no longer a binaural beat: both carriers reach both ears and the beat becomes acoustic, closer to a monaural beat. Report it as a Warning, not an Error, because the combination is accepted;
-- on `pan` or `shift` tracks, warn that the stereo effect is mostly lost after the mono sum; `modulation` and `doppler` remain intact;
-- high `speed` (roughly above `60`, faster than a cycle every ~3.4 seconds) over long periods can feel busy or fatiguing; slow values suit sustained sessions;
+- `space` moves the track's mid `(L+R)/2` with HRTF and keeps its side `(L-R)/2` on its own ears, so `binaural`, `pan`, and `shift` keep their stereo character. Do not warn that `space` removes a binaural beat. Note only that at the sides the far ear's carrier separation drops to about 11 dB, so a binaural `space` track that dwells at one side for long reads slightly more acoustic there;
+- high `speed` (roughly above `75`, faster than a cycle every ~4.6 seconds) over long periods can feel busy or fatiguing; slow values (up to about `40`, roughly 100 seconds per cycle or slower) suit sustained sessions;
 - several tracks on the same path and speed move together and can read as one object; review whether that is intended or whether paths, speeds, or start states should differ;
 - `space` changes between periods of the same track ramp with the period transition; only track type or source changes crossfade.
 

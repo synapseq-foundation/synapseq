@@ -188,16 +188,16 @@ Tone supports `pan`, `modulation`, `doppler`, and `shift`. Noise supports `pan`,
 @space drift -100 0 0 100 100 0 0 -100
 
 focus
-  tone 300 binaural 10 effect modulation 10 intensity 40 space halo speed 3.5 amplitude 25
-  noise pink smooth 20 space drift speed 40 amplitude 4.5
+  tone 300 binaural 10 effect modulation 10 intensity 40 space halo speed 40 amplitude 25
+  noise pink smooth 20 space drift speed 62 amplitude 4.5
 ```
 
 - The renderer uses HRTF (MIT KEMAR measurements, horizontal plane), so placement carries real interaural time, level, and spectral cues; there is no elevation.
 - Built-in paths: `halo` circles the head, `wings` traces a figure eight, `tunnel` passes from behind to in front and back, and `sweep` passes from left to right and back.
 - `@space NAME x y x y ...` draws a custom closed path: `x` from `-100` (left) to `100` (right), `y` from `-100` (behind) to `100` (in front), `0 0` at the centre of the head; 2 through 256 pairs.
-- `speed` is a `0`-`100` percentage on an exponential tempo scale: `0` is one cycle every 120 seconds, `50` about every 7.7 seconds, `100` two cycles per second.
+- `speed` is a `0`-`100` percentage on an exponential tempo scale: `0` is one cycle per hour, `25` about every 6.5 minutes, `50` about every 42 seconds, `75` about every 4.6 seconds, `100` two cycles per second; for a cycle every `T` seconds use `speed = 100 * ln(3600 / T) / ln(7200)` (about `38` for two minutes, `28` for five minutes).
 - Distance changes level: `amplitude` is the level at the centre of the head (`0 0`), and the path edge (distance 100) is 6 dB quieter, so `halo` and `wings` points at the edge play about 6 dB below `amplitude` and paths through the centre swell as they pass. Sources behind the listener are also slightly darker and sources in front slightly brighter, which strengthens the front/back cue. Front/back is still a weaker cue than left/right, especially on low pure tones.
-- The track is summed to mono before placement because HRTF models one point source. A spatialized `binaural` track therefore stops being binaural: both carriers reach both ears and the beat becomes acoustic, like a monaural beat. `pan` and `shift` stereo motion is mostly lost; `modulation` and `doppler` are unaffected.
+- HRTF models one point source, so the track's mid `(L+R)/2` is the moving point source and its side `(L-R)/2` stays on its own ears, scaled by distance. A spatialized `binaural` track keeps its beat: each ear still hears mainly its own carrier (at least about 11 dB above the other at the sides, 20-30 dB in front and behind) while the shared part moves. `pan` and `shift` keep their stereo movement on top of the moving source; `modulation` and `doppler` are unaffected.
 - Across periods of the same track, `space` ramps like `waveform`: positions blend between paths, a path that starts or stops glides out of or into the centre of the head, where it equals the original signal, and `speed` interpolates. A track type or source change still crossfades, each side keeping its own `space`.
 
 ## Timeline and transitions
