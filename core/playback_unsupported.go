@@ -35,3 +35,9 @@ func (p *Playback) Paused() bool { return false }
 
 // Wait returns an error in builds without native playback.
 func (p *Playback) Wait() error { return errPlaybackUnsupported }
+
+// SetVolume does nothing in builds without native playback.
+func (p *Playback) SetVolume(percent int) {}
+
+// Volume always reports MaxPlaybackVolume in builds without native playback.
+func (p *Playback) Volume() int { return MaxPlaybackVolume }

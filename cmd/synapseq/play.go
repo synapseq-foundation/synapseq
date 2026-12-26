@@ -13,7 +13,11 @@ import (
 	"github.com/synapseq-foundation/synapseq/v4/internal/diag"
 )
 
-// playNative plays in real time. When stdin is a terminal, space pauses and resumes.
+// playbackVolumeStep is the playback volume change for each + or - key press.
+const playbackVolumeStep = 10
+
+// playNative plays in real time. When stdin is a terminal, space pauses and
+// resumes, +/- change the volume, and m mutes and unmutes.
 func playNative(loadedCtx *synapseq.LoadedContext) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -26,13 +30,8 @@ func playNative(loadedCtx *synapseq.LoadedContext) error {
 	playback, err := loadedCtx.StartPlayback(ctx)
 	if err == nil {
 		if keys != nil {
-			go keys.Run(func() {
-				if playback.Paused() {
-					playback.Resume()
-				} else {
-					playback.Pause()
-				}
-			})
+			handler := &playbackKeyHandler{playback: playback}
+			go keys.Run(handler.handle)
 		}
 		err = playback.Wait()
 	}
@@ -44,4 +43,49 @@ func playNative(loadedCtx *synapseq.LoadedContext) error {
 		return diag.Wrap(diag.KindIO, "native playback failed", err)
 	}
 	return nil
+}
+
+// playbackKeyHandler applies playback keys: space pauses and resumes, + or =
+// raises the volume, - lowers it, and m mutes and unmutes. Mute is a CLI
+// convenience: it sets the playback volume to 0 and restores the saved volume.
+type playbackKeyHandler struct {
+	playback    *synapseq.Playback
+	muted       bool
+	mutedVolume int
+}
+
+// handle applies one key. Keys arrive from a single goroutine, so the handler
+// state needs no locking.
+func (h *playbackKeyHandler) handle(key byte) {
+	switch key {
+	case ' ':
+		if h.playback.Paused() {
+			h.playback.Resume()
+		} else {
+			h.playback.Pause()
+		}
+	case '+', '=':
+		h.changeVolume(playbackVolumeStep)
+	case '-':
+		h.changeVolume(-playbackVolumeStep)
+	case 'm', 'M':
+		if h.muted {
+			h.muted = false
+			h.playback.SetVolume(h.mutedVolume)
+		} else {
+			h.muted = true
+			h.mutedVolume = h.playback.Volume()
+			h.playback.SetVolume(0)
+		}
+	}
+}
+
+// changeVolume steps the volume; while muted it steps from the saved volume and unmutes.
+func (h *playbackKeyHandler) changeVolume(step int) {
+	volume := h.playback.Volume()
+	if h.muted {
+		h.muted = false
+		volume = h.mutedVolume
+	}
+	h.playback.SetVolume(volume + step)
 }

@@ -22,20 +22,20 @@ func TestNewPlaybackKeysIgnoresNonTerminalInput(t *testing.T) {
 	}
 }
 
-func TestPlaybackKeysTogglesOnSpace(t *testing.T) {
+func TestPlaybackKeysDeliversEveryKey(t *testing.T) {
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer r.Close()
 
-	toggles := 0
+	var keys []byte
 	done := make(chan struct{})
 	go func() {
-		(&playbackKeys{input: r}).Run(func() { toggles++ })
+		(&playbackKeys{input: r}).Run(func(key byte) { keys = append(keys, key) })
 		close(done)
 	}()
-	if _, err := w.WriteString(" x  q\n"); err != nil {
+	if _, err := w.WriteString(" +=-x"); err != nil {
 		t.Fatal(err)
 	}
 	w.Close()
@@ -45,7 +45,7 @@ func TestPlaybackKeysTogglesOnSpace(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("Run did not return after input closed")
 	}
-	if toggles != 3 {
-		t.Fatalf("expected 3 toggles, got %d", toggles)
+	if string(keys) != " +=-x" {
+		t.Fatalf("expected every key, got %q", keys)
 	}
 }

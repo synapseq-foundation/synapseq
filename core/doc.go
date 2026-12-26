@@ -97,10 +97,21 @@ LoadedContext.StartPlayback(ctx) starts the same playback and
 returns a *Playback without waiting. Playback.Pause and Playback.Resume pause
 and continue without a gap; while paused, rendering and status output stop.
 Playback.Paused reports the state, Playback.Wait returns the result, and
-canceling ctx stops playback. AppContext.WithPlaybackControls(pause) shows the
-playback key hints in the progress bar (Ctrl+C to stop, plus space to pause and
-resume when pause is true); the caller reads the keys and calls Pause and
-Resume. Native playback is compiled only with the "playable" build
+canceling ctx stops playback.
+
+Playback.SetVolume(percent) sets the playback volume from 0 (mute) to
+MaxPlaybackVolume (100), clamping other values, and Playback.Volume reports it.
+Every playback starts at MaxPlaybackVolume. The playback volume multiplies the
+sequence's own @volume, which it never changes, so it can only lower what the
+listener hears; it takes effect immediately, also while paused.
+
+AppContext.WithPlaybackControls(keys) shows the playback key hints in the
+progress bar: Ctrl+C to stop and, when keys is true, space to pause and resume,
++/- to change the volume, and m to mute, with the current playback volume. The
+caller reads the keys and calls Pause, Resume, and SetVolume; mute is up to the
+caller, for example setting the volume to 0 and restoring it later.
+
+Native playback is compiled only with the "playable" build
 tag (go build -tags=playable); other builds return an error from Play. The
 audio device is opened once per process, so a process can play at only one
 sample rate. On Linux and BSD, a PulseAudio-compatible server (PulseAudio or

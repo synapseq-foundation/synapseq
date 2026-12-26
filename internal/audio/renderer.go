@@ -48,6 +48,7 @@ type AudioRenderer struct {
 	progressMu sync.Mutex
 	progress   *audiostatus.Progress
 	paused     bool
+	volume     int
 
 	// Embedding options
 	*AudioRendererOptions
@@ -119,6 +120,7 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 	}
 
 	renderer := &AudioRenderer{
+		volume:               100,
 		plan:                 compileRenderPlanWithWaveformsAndTransitions(p, ar.SampleRate, waveforms, ar.Transitions),
 		periods:              p,
 		waveTables:           waveforms.Tables,
@@ -212,10 +214,25 @@ func (r *AudioRenderer) SetPaused(paused bool) {
 	}
 }
 
-// attachProgress registers the progress bar that SetPaused updates.
+// SetPlaybackVolume shows the real-time playback volume percentage in the
+// progress bar. It is unrelated to the sequence volume applied while mixing.
+// It may be called from any goroutine.
+func (r *AudioRenderer) SetPlaybackVolume(percent int) {
+	r.progressMu.Lock()
+	r.volume = percent
+	progress := r.progress
+	r.progressMu.Unlock()
+	if progress != nil {
+		progress.SetVolume(percent)
+	}
+}
+
+// attachProgress registers the progress bar that SetPaused and
+// SetPlaybackVolume update, and applies their current state.
 func (r *AudioRenderer) attachProgress(progress *audiostatus.Progress) {
 	r.progressMu.Lock()
 	defer r.progressMu.Unlock()
 	r.progress = progress
 	progress.SetPaused(r.paused)
+	progress.SetVolume(r.volume)
 }

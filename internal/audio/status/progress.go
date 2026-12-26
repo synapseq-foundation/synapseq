@@ -29,17 +29,23 @@ const (
 	NoPlaybackControls PlaybackControls = iota
 	// StopControl shows the Ctrl+C stop hint.
 	StopControl
-	// StopAndPauseControls shows the Ctrl+C stop and space pause hints.
-	StopAndPauseControls
+	// KeyboardControls shows the Ctrl+C stop, space pause, +/- volume, and m mute hints.
+	KeyboardControls
 )
 
-// hint returns the footer text for the controls, or "" for none.
-func (c PlaybackControls) hint() string {
+// hint returns the footer text for the controls in the current playback state,
+// or "" for none. Space shows the action it performs: Pause while playing, Play
+// while paused.
+func (c PlaybackControls) hint(paused bool, volume int) string {
 	switch c {
 	case StopControl:
-		return "Stop audio (ctrl+c)"
-	case StopAndPauseControls:
-		return "Stop audio (ctrl+c) | Play/Resume (space)"
+		return "Stop (ctrl+c)"
+	case KeyboardControls:
+		action := "Pause"
+		if paused {
+			action = "Play"
+		}
+		return fmt.Sprintf("Stop (ctrl+c) | %s (space) | Volume %d%% (+/-) | Mute (m)", action, volume)
 	default:
 		return ""
 	}
@@ -62,13 +68,14 @@ type Progress struct {
 	lastUpdate  time.Time
 	controls    PlaybackControls
 	paused      bool
+	volume      int
 	frames      int64
 }
 
 // NewProgress creates a progress display. controls selects the playback key
 // hints shown in the bottom border of the boxed layout.
 func NewProgress(out io.Writer, colors bool, totalMs int, totalFrames int64, periods []t.Period, controls PlaybackControls) *Progress {
-	p := &Progress{out: out, colors: colors, totalMs: totalMs, totalFrames: totalFrames, now: time.Now, periods: periods, controls: controls}
+	p := &Progress{out: out, colors: colors, totalMs: totalMs, totalFrames: totalFrames, now: time.Now, periods: periods, controls: controls, volume: 100}
 	if file, ok := out.(*os.File); ok && os.Getenv("TERM") != "dumb" && term.IsTerminal(int(file.Fd())) {
 		p.terminal = true
 		p.size = func() (int, int) {
@@ -145,6 +152,19 @@ func (p *Progress) SetPaused(paused bool) {
 	}
 }
 
+// SetVolume redraws the footer with the playback volume percentage.
+func (p *Progress) SetVolume(volume int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.volume == volume {
+		return
+	}
+	p.volume = volume
+	if p.out != nil && p.terminal {
+		p.draw(p.frames, false)
+	}
+}
+
 func (p *Progress) values(frames int64, complete bool) (int, int) {
 	if complete {
 		return 100, p.totalMs
@@ -216,7 +236,7 @@ func (p *Progress) layout(percent, elapsed, width, height int) []progressLine {
 	}
 	name, columns := p.titleLine(elapsed, percent == 100, inner-2)
 	title := p.labeledBorder("╭", "╮", name, columns, boxWidth)
-	hint := p.controls.hint()
+	hint := p.controls.hint(p.paused, p.volume)
 	footer := p.labeledBorder("╰", "╯", p.paint(hint, palette.MutedWarm), len(hint), boxWidth)
 	return []progressLine{title, row(p.bar(percent, inner), inner), footer}
 }

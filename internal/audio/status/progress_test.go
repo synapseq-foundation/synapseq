@@ -245,7 +245,7 @@ func TestProgressPausedTitle(tst *testing.T) {
 }
 
 func TestProgressPausedLayoutsFitWidth(tst *testing.T) {
-	p := NewProgress(nil, false, 600000, 100, []t.Period{{PresetName: "focus-start"}, {Time: 600000, PresetName: "focus-deep"}}, StopAndPauseControls)
+	p := NewProgress(nil, false, 600000, 100, []t.Period{{PresetName: "focus-start"}, {Time: 600000, PresetName: "focus-deep"}}, KeyboardControls)
 	p.paused = true
 	for _, width := range []int{1, 5, 12, 19, 20, 25, 39, 40, 45, 80, 120} {
 		for _, line := range p.layout(40, 240000, width, 24) {
@@ -272,10 +272,11 @@ func TestProgressControlsFooter(tst *testing.T) {
 		width    int
 		hint     string
 	}{
-		{StopAndPauseControls, 80, "Stop audio (ctrl+c) | Play/Resume (space)"},
-		{StopControl, 80, "Stop audio (ctrl+c)"},
-		{StopControl, 45, "Stop audio (ctrl+c)"},
-		{StopAndPauseControls, 45, ""}, // too narrow for the hint: plain border
+		{KeyboardControls, 80, "Stop (ctrl+c) | Pause (space) | Volume 100% (+/-) | Mute (m)"},
+		{KeyboardControls, 69, "Stop (ctrl+c) | Pause (space) | Volume 100% (+/-) | Mute (m)"},
+		{StopControl, 80, "Stop (ctrl+c)"},
+		{StopControl, 45, "Stop (ctrl+c)"},
+		{KeyboardControls, 68, ""}, // too narrow for the hint: plain border
 		{NoPlaybackControls, 80, ""},
 	} {
 		p := NewProgress(nil, false, 1000, 100, periods, tc.controls)
@@ -289,5 +290,48 @@ func TestProgressControlsFooter(tst *testing.T) {
 		if tc.controls == StopControl && strings.Contains(footer, "space") {
 			tst.Fatalf("stop-only footer mentions space: %q", footer)
 		}
+	}
+}
+
+func TestProgressVolumeFooter(tst *testing.T) {
+	var out bytes.Buffer
+	p := NewProgress(&out, false, 3000, 300, []t.Period{{PresetName: "alpha"}, {Time: 3000, PresetName: "beta"}}, KeyboardControls)
+	p.terminal = true
+	p.size = func() (int, int) { return 80, 24 }
+	p.Start()
+	if !strings.Contains(out.String(), "| Volume 100% (+/-) | Mute (m)") {
+		tst.Fatal(out.String())
+	}
+	lines := len(p.lastLines)
+
+	out.Reset()
+	p.SetVolume(80)
+	if !strings.Contains(out.String(), "| Volume 80% (+/-) | Mute (m)") || len(p.lastLines) != lines {
+		tst.Fatal(out.String())
+	}
+	out.Reset()
+	p.SetVolume(80)
+	if out.Len() != 0 {
+		tst.Fatal("redrew an unchanged volume")
+	}
+	p.SetVolume(0)
+	if !strings.Contains(out.String(), "| Volume 0% (+/-) | Mute (m)") {
+		tst.Fatal(out.String())
+	}
+}
+
+func TestProgressFooterShowsSpaceAction(tst *testing.T) {
+	var out bytes.Buffer
+	p := NewProgress(&out, false, 3000, 300, []t.Period{{PresetName: "alpha"}}, KeyboardControls)
+	p.terminal = true
+	p.size = func() (int, int) { return 80, 24 }
+	p.Start()
+	if !strings.Contains(out.String(), "| Pause (space) |") {
+		tst.Fatal(out.String())
+	}
+	out.Reset()
+	p.SetPaused(true)
+	if !strings.Contains(out.String(), "| Play (space) |") || strings.Contains(out.String(), "Pause (space)") {
+		tst.Fatal(out.String())
 	}
 }

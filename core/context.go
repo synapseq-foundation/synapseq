@@ -50,11 +50,13 @@ func (ac *AppContext) WithProgress(data io.Writer, colors bool) *AppContext {
 }
 
 // WithPlaybackControls returns a new AppContext whose progress bar shows the
-// playback key hints: Ctrl+C to stop and, when pause is true, space to pause and
-// resume. It only changes the hints; the caller handles the keys, canceling the
-// playback context to stop and calling Playback.Pause and Playback.Resume.
-func (ac *AppContext) WithPlaybackControls(pause bool) *AppContext {
+// playback key hints: Ctrl+C to stop and, when keys is true, space to pause and
+// resume, +/- to change the volume, and m to mute, with the current playback
+// volume. It only changes the hints; the caller handles the keys, canceling the
+// playback context to stop and calling Playback.Pause, Playback.Resume, and
+// Playback.SetVolume (mute is up to the caller).
+func (ac *AppContext) WithPlaybackControls(keys bool) *AppContext {
 	newCtx := *ac
-	newCtx.playbackKeys = playbackKeys{enabled: true, pause: pause}
+	newCtx.playbackKeys = playbackKeys{enabled: true, keys: keys}
 	return &newCtx
 }
