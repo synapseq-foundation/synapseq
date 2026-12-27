@@ -8,11 +8,17 @@ import (
 	"fmt"
 	"os"
 
+	nativespeech "github.com/synapseq-foundation/native-speech"
+
 	"github.com/synapseq-foundation/synapseq/v4/internal/cli"
 )
 
-// main is the entry point of the SynapSeq application
+// main runs inside nativespeech.Main, which macOS speech synthesis requires.
 func main() {
+	nativespeech.Main(runMain)
+}
+
+func runMain() {
 	opts, args, err := cli.ParseFlags()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, formatCLIError(err))

@@ -153,7 +153,7 @@ Effects:
 
 - tone: `pan`, `modulation`, `doppler`, `shift`, `prism`;
 - noise: `pan`, `modulation`, `shift`, `prism`;
-- ambiance/music: `pan`, `modulation`, `doppler`, `shift`, `prism`.
+- ambiance/music/speak: `pan`, `modulation`, `doppler`, `shift`, `prism`.
 
 Check:
 
@@ -224,6 +224,20 @@ Review:
 - long holds with no changing parameters;
 - abrupt growth without later release;
 - comments or phase names contradicted by the actual timeline.
+
+### Speak tracks
+
+Check:
+
+- text is double-quoted, contains spoken text, and uses only `\"`, `\\`, and `\{` escapes;
+- pause markers are `{Ns}` or `{Nms}` within 50 ms to 60 s, sit between sentences or clauses (each phrase is synthesized separately), and literal braces use `\{`;
+- `speed` is `0.5` through `2.0` and precedes `voice`; values below about `0.56` sound the same on macOS;
+- a named `voice` exists on the target platform (`synapseq -voices-list`); voice names differ between macOS and Windows, and Linux cannot render `speak` at all;
+- each speech, pauses included, fits inside its period: it starts at the period start, never fades, and is cut at the period end;
+- repeating the same speech in consecutive periods continues one playback rather than repeating the phrase; use different text or a gap period to repeat it;
+- speech level sits clearly above beats and noise (typically 20 to 40 points higher) without clipping the mix;
+- each track stays within 1,000 spoken characters and 5 minutes of pauses, and the sequence (with `@extends`) within 10,000 distinct spoken characters; split long scripts across presets and periods;
+- long scripts add start-up delay because all speech is synthesized before rendering.
 
 ## Structural quality
 

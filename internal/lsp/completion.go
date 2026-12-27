@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/synapseq-foundation/synapseq/v4/internal/parser"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 	"go.lsp.dev/protocol"
 )
@@ -37,7 +38,7 @@ func complete(text string, position protocol.Position) protocol.CompletionItemSl
 }
 
 func completionValues(prefix string, index symbols) []string {
-	fields := strings.Fields(prefix)
+	fields := completionFields(prefix)
 	trimmed := strings.TrimSpace(prefix)
 	if strings.HasPrefix(trimmed, t.KeywordOption) && len(fields) <= 1 {
 		return []string{
@@ -70,8 +71,11 @@ func trackCompletions(fields []string, index symbols) []string {
 	if values, ok := spaceCompletions(fields, index); ok {
 		return values
 	}
+	if values, ok := speakCompletions(fields); ok {
+		return values
+	}
 	if len(fields) <= 1 {
-		return []string{t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordWaveform, t.KeywordTrack}
+		return []string{t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordSpeak, t.KeywordWaveform, t.KeywordTrack}
 	}
 	if fields[len(fields)-1] == t.KeywordEffect {
 		return effectCompletions(fields)
@@ -110,6 +114,58 @@ func trackCompletions(fields []string, index symbols) []string {
 		return []string{t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordBox, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude}
 	}
 	return []string{t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude, t.KeywordSmooth, t.KeywordIntensity}
+}
+
+// completionFields tokenizes the prefix like the parser; an unterminated
+// quoted token is still being typed and offers no completion.
+func completionFields(prefix string) []string {
+	tokens := parser.Tokenize(prefix)
+	fields := make([]string, len(tokens))
+	for i, token := range tokens {
+		fields[i] = token.Value
+	}
+	return fields
+}
+
+// speakCompletions follows: speak "TEXT" [speed N] [voice NAME] ...
+func speakCompletions(fields []string) ([]string, bool) {
+	start := 0
+	if len(fields) > 2 && fields[0] == t.KeywordWaveform {
+		start = 2
+	}
+	if len(fields) <= start || fields[start] != t.KeywordSpeak {
+		return nil, false
+	}
+	rest := fields[start+1:]
+	if len(rest) == 0 {
+		return []string{`""`}, true
+	}
+	if _, err := t.UnquoteSpeechText(rest[0]); err != nil {
+		return nil, true
+	}
+	last := rest[len(rest)-1]
+	if last == t.KeywordSpeed || last == t.KeywordVoice {
+		return nil, true
+	}
+	hasSpeed, hasVoice := false, false
+	for _, field := range rest[1:] {
+		switch field {
+		case t.KeywordSpeed:
+			hasSpeed = true
+		case t.KeywordVoice:
+			hasVoice = true
+		case t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude:
+			return nil, false
+		}
+	}
+	values := []string{}
+	if !hasSpeed && !hasVoice {
+		values = append(values, t.KeywordSpeed)
+	}
+	if !hasVoice {
+		values = append(values, t.KeywordVoice)
+	}
+	return append(values, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude), true
 }
 
 // effectCompletions lists the effects accepted by the track source; noise has no doppler.

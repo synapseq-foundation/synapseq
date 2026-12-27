@@ -53,6 +53,8 @@ func dispatchSpecialCommand(opts *cli.CLIOptions, args []string) (bool, error) {
 		return true, uninstallWindowsFileAssociation(opts.Quiet)
 	case cli.SpecialCommandDoctor:
 		return true, runDoctor()
+	case cli.SpecialCommandVoicesList:
+		return true, runVoicesList(os.Stdout)
 	case cli.SpecialCommandSBG:
 		return true, runSBGConversion(args, opts, os.Stderr, os.Stdout)
 	case cli.SpecialCommandAI:

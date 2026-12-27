@@ -63,6 +63,16 @@ func (b *sequenceBuilder) mergeExtends(lineNumber int, lineText string, parsedOp
 				return err
 			}
 		}
+		for _, importedPreset := range extendsConfig.Presets {
+			for _, track := range importedPreset.Track {
+				if track.Type != t.TrackSpeak {
+					continue
+				}
+				if err := b.speechBudget.Add(track.Speech); err != nil {
+					return lineDiagnostic(b.sourceFile, lineNumber, lineText, err.Error())
+				}
+			}
+		}
 		firstPosition := len(b.presets)
 		b.presets = append(b.presets, extendsConfig.Presets...)
 		for index, importedPreset := range extendsConfig.Presets {
@@ -189,6 +199,7 @@ func unexpectedSequenceLine(sourceFile string, lineNumber int, lineText string, 
 		firstToken == t.KeywordNoise ||
 		firstToken == t.KeywordAmbiance ||
 		firstToken == t.KeywordMusic ||
+		firstToken == t.KeywordSpeak ||
 		firstToken == t.KeywordTrack {
 		return lineDiagnostic(sourceFile, lineNumber, lineText, "expected two-space indentation for elements under preset definition")
 	}

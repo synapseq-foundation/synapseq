@@ -89,7 +89,7 @@ For a general syntax lesson, cover:
 1. line orientation, whitespace tokenization, comments, and two-space indentation;
 2. options, resource declarations, and optional named custom waveforms and spatial paths;
 3. normal presets, templates, inheritance, and overrides;
-4. tone, noise, ambiance, and music tracks;
+4. tone, noise, ambiance, music, and speak tracks;
 5. timeline timestamps, transitions, steps, `silence`, fades, and crossfades;
 6. the difference between accepted syntax and perceptual design choices.
 

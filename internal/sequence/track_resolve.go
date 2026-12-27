@@ -25,6 +25,7 @@ func buildTrackFromDeclaration(sourceFile string, lineNumber int, lineText strin
 			t.AmplitudePercentToRawChannel(rightAmplitude),
 		},
 		SourceName:  decl.SourceName,
+		Speech:      decl.Speech,
 		NoiseSmooth: decl.NoiseSmooth,
 		Waveform:    decl.Waveform,
 		Effect: t.Effect{

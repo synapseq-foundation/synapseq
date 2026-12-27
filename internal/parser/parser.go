@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/synapseq-foundation/synapseq/v4/internal/diag"
+	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 )
 
 // TextParser holds the context for parsing
@@ -142,6 +143,37 @@ func (ctx *lineContext) NextFloat64Strict() (float64, error) {
 	return f, nil
 }
 
+// NextQuotedString reads and decodes a double-quoted token.
+func (ctx *lineContext) NextQuotedString(what string) (string, error) {
+	tok, ok := ctx.NextToken()
+	if !ok {
+		return "", diag.UnexpectedEOF(ctx.EOFSpan(), what)
+	}
+	span, _ := ctx.LastTokenSpan()
+	if !strings.HasPrefix(tok, `"`) {
+		return "", diag.Parse("expected a double-quoted string").WithSpan(span).WithFound(tok).WithExpected(what).WithHint(`wrap the text in double quotes, e.g. "Relax and breathe."`)
+	}
+	value, err := t.UnquoteSpeechText(tok)
+	if err != nil {
+		return "", diag.Parse(err.Error()).WithSpan(span).WithFound(tok).WithExpected(what).WithHint(`close the string with " and escape inner quotes as \"`)
+	}
+	return value, nil
+}
+
+// NextStringValue reads a bare word or a double-quoted token.
+func (ctx *lineContext) NextStringValue(what string) (string, error) {
+	tok, ok := ctx.Peek()
+	if !ok {
+		ctx.NextToken()
+		return "", diag.UnexpectedEOF(ctx.EOFSpan(), what)
+	}
+	if strings.HasPrefix(tok, `"`) {
+		return ctx.NextQuotedString(what)
+	}
+	ctx.NextToken()
+	return tok, nil
+}
+
 // NextIntStrict retrieves the next token as an int, enforcing strict parsing
 func (ctx *lineContext) NextIntStrict() (int, error) {
 	tok, ok := ctx.NextToken()
@@ -181,6 +213,23 @@ func (ctx *lineContext) spanFromToken(index int) diag.Span {
 	}
 }
 
+// Token is a line token with its byte offsets [Start, End).
+type Token struct {
+	Value      string
+	Start, End int
+}
+
+// Tokenize splits a line exactly as the parser does.
+func Tokenize(line string) []Token {
+	_, spans := scanTokens(line)
+	tokens := make([]Token, len(spans))
+	for i, span := range spans {
+		tokens[i] = Token{Value: span.Value, Start: span.Column - 1, End: span.EndColumn - 1}
+	}
+	return tokens
+}
+
+// scanTokens splits on whitespace; a quoted token runs to its closing quote.
 func scanTokens(line string) ([]string, []tokenSpan) {
 	tokens := make([]string, 0)
 	spans := make([]tokenSpan, 0)
@@ -193,6 +242,9 @@ func scanTokens(line string) ([]string, []tokenSpan) {
 		}
 
 		start := i
+		if line[i] == '"' {
+			i = quotedTokenEnd(line, i)
+		}
 		for i < len(line) {
 			r, size = utf8.DecodeRuneInString(line[i:])
 			if unicode.IsSpace(r) {
@@ -210,4 +262,17 @@ func scanTokens(line string) ([]string, []tokenSpan) {
 	}
 
 	return tokens, spans
+}
+
+// quotedTokenEnd returns the index after the closing quote, or len(line).
+func quotedTokenEnd(line string, start int) int {
+	for i := start + 1; i < len(line); i++ {
+		switch line[i] {
+		case '\\':
+			i++
+		case '"':
+			return i + 1
+		}
+	}
+	return len(line)
 }

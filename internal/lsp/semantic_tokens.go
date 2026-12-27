@@ -7,9 +7,8 @@ package lsp
 import (
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
+	"github.com/synapseq-foundation/synapseq/v4/internal/parser"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 	"go.lsp.dev/protocol"
 )
@@ -64,6 +63,7 @@ var syntaxKeywords = map[string]struct{}{
 	t.KeywordBrown:                              {},
 	t.KeywordAmbiance:                           {},
 	t.KeywordMusic:                              {},
+	t.KeywordSpeak:                              {},
 	t.KeywordPure:                               {},
 	t.KeywordTransitionSteady:                   {},
 	t.KeywordTransitionEaseOut:                  {},
@@ -93,6 +93,7 @@ var syntaxParameters = map[string]struct{}{
 	t.KeywordTrack:      {},
 	t.KeywordSpace:      {},
 	t.KeywordSpeed:      {},
+	t.KeywordVoice:      {},
 }
 
 type semanticToken struct {
@@ -142,6 +143,12 @@ func semanticTokens(text string) []semanticToken {
 
 		for tokenIndex, token := range lexical {
 			tokenType := semanticTokenTypeForLine(lexical, tokenIndex)
+			if tokenType == semanticTokenString && strings.HasPrefix(token.value, `"`) {
+				for _, piece := range quotedStringPieces(token) {
+					result = append(result, makeSemanticToken(line, uint32(lineIndex), piece.start, piece.end, piece.tokenType))
+				}
+				continue
+			}
 			result = append(result, makeSemanticToken(line, uint32(lineIndex), token.start, token.end, tokenType))
 		}
 	}
@@ -154,6 +161,39 @@ func semanticTokenTypeForLine(tokens []lexicalToken, index int) uint32 {
 		return semanticTokenString
 	}
 	return semanticTokenType(value)
+}
+
+type stringPiece struct {
+	start, end int
+	tokenType  uint32
+}
+
+// quotedStringPieces marks speak pauses such as {2s} as numbers inside a string.
+func quotedStringPieces(token lexicalToken) []stringPiece {
+	pieces := []stringPiece{}
+	value := token.value
+	textStart := 0
+	for i := 1; i < len(value); i++ {
+		switch value[i] {
+		case '\\':
+			i++
+		case '{':
+			end := strings.IndexByte(value[i:], '}')
+			if end < 0 {
+				continue
+			}
+			if i > textStart {
+				pieces = append(pieces, stringPiece{token.start + textStart, token.start + i, semanticTokenString})
+			}
+			pieces = append(pieces, stringPiece{token.start + i, token.start + i + end + 1, semanticTokenNumber})
+			i += end
+			textStart = i + 1
+		}
+	}
+	if textStart < len(value) {
+		pieces = append(pieces, stringPiece{token.start + textStart, token.end, semanticTokenString})
+	}
+	return pieces
 }
 
 func isOptionPath(option string, index int) bool {
@@ -169,22 +209,8 @@ func isOptionPath(option string, index int) bool {
 
 func scanSemanticTokens(line string) []lexicalToken {
 	tokens := []lexicalToken{}
-	for index := 0; index < len(line); {
-		runeValue, size := utf8.DecodeRuneInString(line[index:])
-		if unicode.IsSpace(runeValue) {
-			index += size
-			continue
-		}
-
-		start := index
-		for index < len(line) {
-			runeValue, size = utf8.DecodeRuneInString(line[index:])
-			if unicode.IsSpace(runeValue) {
-				break
-			}
-			index += size
-		}
-		tokens = append(tokens, lexicalToken{value: line[start:index], start: start, end: index})
+	for _, token := range parser.Tokenize(line) {
+		tokens = append(tokens, lexicalToken{value: token.Value, start: token.Start, end: token.End})
 	}
 	return tokens
 }
@@ -231,5 +257,5 @@ func isSemanticNumber(value string) bool {
 }
 
 func isSemanticString(value string) bool {
-	return strings.Contains(value, "/") || strings.Contains(value, "://") || strings.HasPrefix(value, ".")
+	return strings.HasPrefix(value, `"`) || strings.Contains(value, "/") || strings.Contains(value, "://") || strings.HasPrefix(value, ".")
 }

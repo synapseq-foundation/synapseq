@@ -34,7 +34,8 @@ preset-line          = name
 track-line           = indent2 tone-track
                      | indent2 noise-track
                      | indent2 ambiance-track
-                     | indent2 music-track ;
+                     | indent2 music-track
+                     | indent2 speak-track ;
 
 tone-track           = [waveform-prefix] "tone" float tone-tail ;
 tone-tail            = track-end
@@ -55,6 +56,8 @@ ambiance-tail        = track-end
 music-track          = [waveform-prefix] "music" name music-tail ;
 music-tail           = track-end
                      | "effect" music-effect float "intensity" float track-end ;
+
+speak-track          = [waveform-prefix] "speak" quoted-string ["speed" float] ["voice" (quoted-string | word)] music-tail ;
 
 track-end            = [space-spec] "amplitude" amplitude-value ;
 space-spec           = "space" name "speed" float ;  (* built-in or @space name; speed 0 through 100 *)
@@ -102,6 +105,8 @@ steps                = integer ;
 indent2              = exactly two leading spaces ;
 name                 = validated identifier ;
 integer              = strict base-10 integer ;
+quoted-string        = '"' { char | '\"' | '\\' | '\{' } '"' ;
+speak-pause          = "{" float ("s" | "ms") "}" ;   (inside speak text)
 float                = strict decimal number ;
 signed-float         = float with optional leading "+" or "-" ;
 path-or-url          = local path without extension | remote URL ;
@@ -154,3 +159,11 @@ The Go builder supports `preset.Tone(220).Isochronic(10).Wide().Amplitude(15)`. 
 The track's mid signal `(L+R)/2` is the moving point source; its side signal `(L-R)/2` stays on its own ears, following each ear's level, and shares each ear's delay; room reflections also reflect each ear's own input. A `binaural` track therefore keeps its beat: each ear still hears mainly its own carrier (at least about 8 dB above the other at the sides, about 15 to 20 dB in front, behind, and overhead), while the shared part of both carriers moves. `pan` and `shift` keep their stereo movement on top of the moving source, and `modulation` and `doppler` are unaffected.
 
 Between periods of the same track, `space` ramps like `waveform`, following the period transition and steps: path to path blends positions, path to none glides the source into the centre of the head, where it becomes the original signal, none to path glides out from the centre, and speed interpolates. A change of track type or source still uses the boundary crossfade, each side keeping its own `space`. `silence` inherits the neighbouring `space`. Track overrides (`track N ...`) cannot change `space`.
+
+## Speak
+
+`speak "TEXT" [speed N] [voice NAME] [effect ...] [space ...] amplitude ...` speaks text with the operating system's voice: AVSpeechSynthesizer on macOS and SAPI 5 on Windows. Linux is not supported. Text goes in double quotes and accepts only the `\"`, `\\` and `\{` escapes; it must contain spoken text. A pause marker such as `{2s}`, `{1.5s}` or `{500ms}` inserts exact silence (50 ms to 60 s) between phrases: `speak "Inhale slowly. {4s} Now exhale." amplitude 60`. A pause at the start delays the speech within its period; adjacent pauses add up. Each phrase between pauses is synthesized on its own, so it ends with sentence intonation, and identical phrases are synthesized once. Write `\{` for a literal brace; any other `{` that is not a valid pause is an error. Limits: at most 1,000 spoken characters per `speak` track (pause markers and escapes do not count; accented letters count as one), at most 5 minutes of pauses per track, and at most 10,000 distinct spoken characters per sequence, including `@extends` (a phrase repeated with the same voice and speed counts once). Exceeding a limit is a validation error. `speed` is a multiplier from `0.5` to `2.0` (default `1.0`); macOS cannot speak slower than about `0.56`. `voice` takes a voice ID or name, quoted when it has spaces (`voice "Ava (Premium)"`); without it the system default voice is used. `synapseq -voices-list` lists the installed voices. Effects, space, amplitude and overrides work as on `music`, and `speak` takes no `tone` override.
+
+Speech plays once from the start of the period whose preset holds it, at full level: it never fades in or out. The period before a starting speech does not transition toward it, and a speech stops at the end of its period without fading; other tracks on the same channel crossfade on their own side of the boundary. When consecutive periods hold the same speech (same text, voice and speed), playback continues instead of restarting. Speech longer than its period, pauses included, is cut at the boundary.
+
+All speech is synthesized before rendering starts, so playback stays real-time; the start delay grows with the amount of text. Parsing and `-test` accept `speak` on every platform. Rendering fails with an error if the platform has no speech engine, a voice is not installed or synthesis fails; speech is never replaced by silence. The Go builder uses `preset.Speak("Relax.").Voice("Ava").SpeechSpeed(0.9)`.

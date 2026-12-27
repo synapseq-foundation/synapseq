@@ -167,6 +167,17 @@ period and track reports instead. The last call selects the mode; a nil
 writer disables output. Progress measures generated audio, not subsequent
 external encoder finalization.
 
+# Speak tracks
+
+Sequences with speak tracks synthesize speech with the operating system before
+rendering (macOS and Windows only). On macOS the engine needs the process main
+thread, so wrap the program's main function:
+
+	func main() { nativespeech.Main(run) }
+
+nativespeech is github.com/synapseq-foundation/native-speech. Without it,
+rendering a speak track on macOS fails with an error.
+
 # Thread Safety
 
 AppContext methods are safe for concurrent use because configuration methods

@@ -6,6 +6,7 @@ package types
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -37,6 +38,8 @@ const (
 	TrackMusic
 	// Track is a Harmonic Box X tone (two binaural pairs in harmonic formation)
 	TrackHarmonicBox
+	// Track is text-to-speech synthesized before rendering
+	TrackSpeak
 )
 
 // String returns the string representation of the TrackType
@@ -66,6 +69,8 @@ func (tr TrackType) String() string {
 		return KeywordMusic
 	case TrackHarmonicBox:
 		return KeywordBox
+	case TrackSpeak:
+		return KeywordSpeak
 	default:
 		return "unknown"
 	}
@@ -85,8 +90,10 @@ type Track struct {
 	ToneModifier ToneModifier
 	// Waveform shape
 	Waveform WaveformName
-	// Named audio source
+	// Named audio source (Speech.Key for speak tracks)
 	SourceName string
+	// Text-to-speech settings (speak tracks only)
+	Speech Speech
 	// Noise smooth (0-100, for 0-100%)
 	NoiseSmooth float64
 	// Effect configuration
@@ -162,6 +169,10 @@ func (tr *Track) Validate() error {
 		if tr.NoiseSmooth < 0 || tr.NoiseSmooth > 100 {
 			return fmt.Errorf("noise smooth must be between 0 and 100. Received: %.2f", tr.NoiseSmooth)
 		}
+	case TrackSpeak:
+		if err := tr.Speech.Validate(); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -177,7 +188,7 @@ func effectSupportedByTrack(trackType TrackType, effectType EffectType) bool {
 		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectDoppler || effectType == EffectShift || effectType == EffectPrism
 	case TrackWhiteNoise, TrackPinkNoise, TrackBrownNoise:
 		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectShift || effectType == EffectPrism
-	case TrackAmbiance, TrackMusic:
+	case TrackAmbiance, TrackMusic, TrackSpeak:
 		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectDoppler || effectType == EffectShift || effectType == EffectPrism
 	default:
 		return false
@@ -220,6 +231,15 @@ func (tr *Track) String() string {
 			return fmt.Sprintf("%s %s %s %s%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), keyword, tr.SourceName, tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		}
 		return fmt.Sprintf("%s %s %s %s %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), keyword, tr.SourceName, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+	case TrackSpeak:
+		source := fmt.Sprintf("%s %s %s %s", KeywordSpeak, QuoteSpeechText(tr.Speech.Text), KeywordSpeed, strconv.FormatFloat(tr.Speech.EffectiveSpeed(), 'f', 2, 64))
+		if tr.Speech.Voice != "" {
+			source += fmt.Sprintf(" %s %s", KeywordVoice, QuoteSpeechText(tr.Speech.Voice))
+		}
+		if tr.Effect.Type == EffectOff {
+			return fmt.Sprintf("%s %s %s%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), source, tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+		}
+		return fmt.Sprintf("%s %s %s %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), source, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 	default:
 		return " ???"
 	}
@@ -274,6 +294,12 @@ func (tr *Track) shortStringWithoutSpace() string {
 		} else {
 			return fmt.Sprintf(" (%s %s:%.2f %s:%.2f %s:%.2f %s:%.2f)", tr.SourceName, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent(), tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent())
 		}
+	case TrackSpeak:
+		label := fmt.Sprintf("%s:%s", KeywordSpeak, QuoteSpeechText(tr.Speech.ShortText()))
+		if tr.Effect.Type == EffectOff {
+			return fmt.Sprintf(" (%s %s:%.2f %s:%.2f)", label, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+		}
+		return fmt.Sprintf(" (%s %s:%.2f %s:%.2f %s:%.2f %s:%.2f)", label, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent(), tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent())
 	default:
 		return " ???"
 	}

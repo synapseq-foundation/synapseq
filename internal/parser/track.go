@@ -5,6 +5,8 @@
 package parser
 
 import (
+	"strings"
+
 	"github.com/synapseq-foundation/synapseq/v4/internal/diag"
 	nr "github.com/synapseq-foundation/synapseq/v4/internal/nameref"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
@@ -22,6 +24,7 @@ type ParsedTrackDeclaration struct {
 	Waveform               t.WaveformName
 	WaveformSpan           diag.Span
 	SourceName             string
+	Speech                 t.Speech
 	EffectType             t.EffectType
 	EffectValue            float64
 	EffectIntensityPercent float64
@@ -66,7 +69,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 		waveform = t.WaveformName(wfTok)
 		waveformSpan = wfSpan
 
-		if _, err := ctx.Line.NextExpectOneOf(t.KeywordTone, t.KeywordAmbiance, t.KeywordMusic); err != nil {
+		if _, err := ctx.Line.NextExpectOneOf(t.KeywordTone, t.KeywordAmbiance, t.KeywordMusic, t.KeywordSpeak); err != nil {
 			return nil, err
 		}
 
@@ -75,7 +78,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 
 	first, ok := ctx.Line.NextToken()
 	if !ok {
-		return nil, diag.UnexpectedEOF(ctx.Line.EOFSpan(), t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic)
+		return nil, diag.UnexpectedEOF(ctx.Line.EOFSpan(), t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordSpeak)
 	}
 
 	decl := &ParsedTrackDeclaration{
@@ -291,62 +294,23 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 			return nil, diag.Validation(trackKeyword + " name cannot be empty").WithSpan(span)
 		}
 
-		kind, err := ctx.Line.NextExpectOneOf(t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude)
-		if err != nil {
+		if err := ctx.parseSourceTrackTail(decl); err != nil {
 			return nil, err
 		}
 
-		if kind == t.KeywordEffect {
-			effectKind, err := ctx.Line.NextExpectOneOf(t.KeywordPan, t.KeywordModulation, t.KeywordDoppler, t.KeywordShift, t.KeywordPrism)
-			if err != nil {
-				return nil, err
-			}
-
-			effectValue, err := ctx.Line.NextFloat64Strict()
-			if err != nil {
-				return nil, err
-			}
-			decl.EffectValue = effectValue
-
-			switch effectKind {
-			case t.KeywordPan:
-				decl.EffectType = t.EffectPan
-			case t.KeywordModulation:
-				decl.EffectType = t.EffectModulation
-			case t.KeywordDoppler:
-				decl.EffectType = t.EffectDoppler
-			case t.KeywordShift:
-				decl.EffectType = t.EffectShift
-			case t.KeywordPrism:
-				decl.EffectType = t.EffectPrism
-			}
-
-			if _, err := ctx.Line.NextExpectOneOf(t.KeywordIntensity); err != nil {
-				return nil, err
-			}
-
-			intensity, err := ctx.Line.NextFloat64Strict()
-			if err != nil {
-				return nil, err
-			}
-			decl.EffectIntensityPercent = intensity
-
-			kind, err = ctx.Line.NextExpectOneOf(t.KeywordSpace, t.KeywordAmplitude)
-			if err != nil {
-				return nil, err
-			}
-		}
-
-		if kind == t.KeywordSpace {
-			if err := ctx.parseTrackSpace(decl); err != nil {
-				return nil, err
-			}
-		}
-
 		decl.SourceName = name
+	case t.KeywordSpeak:
+		decl.Type = t.TrackSpeak
+		if err := ctx.parseSpeech(decl); err != nil {
+			return nil, err
+		}
+		if err := ctx.parseSourceTrackTail(decl); err != nil {
+			return nil, err
+		}
+		decl.SourceName = decl.Speech.Key()
 	default:
 		span, _ := ctx.Line.LastTokenSpan()
-		return nil, diag.UnexpectedToken(span, first, t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordTrack)
+		return nil, diag.UnexpectedToken(span, first, t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordSpeak, t.KeywordTrack)
 	}
 
 	if token, ok := ctx.Line.Peek(); ok && token == t.KeywordLeft {
@@ -385,4 +349,97 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 	}
 
 	return decl, nil
+}
+
+// parseSourceTrackTail parses optional effect and space up to "amplitude".
+func (ctx *TextParser) parseSourceTrackTail(decl *ParsedTrackDeclaration) error {
+	kind, err := ctx.Line.NextExpectOneOf(t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude)
+	if err != nil {
+		return err
+	}
+
+	if kind == t.KeywordEffect {
+		effectKind, err := ctx.Line.NextExpectOneOf(t.KeywordPan, t.KeywordModulation, t.KeywordDoppler, t.KeywordShift, t.KeywordPrism)
+		if err != nil {
+			return err
+		}
+
+		effectValue, err := ctx.Line.NextFloat64Strict()
+		if err != nil {
+			return err
+		}
+		decl.EffectValue = effectValue
+
+		switch effectKind {
+		case t.KeywordPan:
+			decl.EffectType = t.EffectPan
+		case t.KeywordModulation:
+			decl.EffectType = t.EffectModulation
+		case t.KeywordDoppler:
+			decl.EffectType = t.EffectDoppler
+		case t.KeywordShift:
+			decl.EffectType = t.EffectShift
+		case t.KeywordPrism:
+			decl.EffectType = t.EffectPrism
+		}
+
+		if _, err := ctx.Line.NextExpectOneOf(t.KeywordIntensity); err != nil {
+			return err
+		}
+
+		intensity, err := ctx.Line.NextFloat64Strict()
+		if err != nil {
+			return err
+		}
+		decl.EffectIntensityPercent = intensity
+
+		kind, err = ctx.Line.NextExpectOneOf(t.KeywordSpace, t.KeywordAmplitude)
+		if err != nil {
+			return err
+		}
+	}
+
+	if kind == t.KeywordSpace {
+		if err := ctx.parseTrackSpace(decl); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// parseSpeech parses: "TEXT" [speed N] [voice "NAME"|NAME]
+func (ctx *TextParser) parseSpeech(decl *ParsedTrackDeclaration) error {
+	text, err := ctx.Line.NextQuotedString("speak text")
+	if err != nil {
+		return err
+	}
+	decl.Speech.Text = text
+
+	if tok, ok := ctx.Line.Peek(); ok && tok == t.KeywordSpeed {
+		ctx.Line.NextToken()
+		if decl.Speech.Speed, err = ctx.Line.NextFloat64Strict(); err != nil {
+			return err
+		}
+	}
+	if tok, ok := ctx.Line.Peek(); ok && tok == t.KeywordVoice {
+		ctx.Line.NextToken()
+		if decl.Speech.Voice, err = ctx.Line.NextStringValue("voice name"); err != nil {
+			return err
+		}
+		if decl.Speech.Voice == "" {
+			span, _ := ctx.Line.LastTokenSpan()
+			return diag.Validation("voice name cannot be empty").WithSpan(span).WithHint("omit voice to use the system default voice")
+		}
+		if strings.Contains(decl.Speech.Voice, `\`) {
+			span, _ := ctx.Line.LastTokenSpan()
+			return diag.Validation("voice name cannot contain backslashes").WithSpan(span)
+		}
+	}
+
+	if err := decl.Speech.Validate(); err != nil {
+		span, _ := ctx.Line.LastTokenSpan()
+		return diag.Validation(err.Error()).WithSpan(span).WithCause(err)
+	}
+	return nil
 }

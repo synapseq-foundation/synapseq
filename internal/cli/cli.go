@@ -26,6 +26,7 @@ const (
 	SpecialCommandSBG                      SpecialCommandKind = "sbg"
 	SpecialCommandAI                       SpecialCommandKind = "ai"
 	SpecialCommandLSP                      SpecialCommandKind = "lsp"
+	SpecialCommandVoicesList               SpecialCommandKind = "voices-list"
 )
 
 type SpecialCommand struct {
@@ -81,6 +82,8 @@ type CLIOptions struct {
 	FFprobePath string
 	// Show doctor diagnostic information
 	ShowDoctor bool
+	// List installed text-to-speech voices
+	VoicesList bool
 	// Convert an SBaGen sequence to SPSQ or MP3
 	ConvertSBG bool
 	// Print bash completion script

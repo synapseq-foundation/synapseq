@@ -416,3 +416,22 @@ func TestHarmonicBoxFluent(t *testing.T) {
 		t.Fatal("nil preset box")
 	}
 }
+
+func TestBuilderSpeak(ts *testing.T) {
+	builder, err := New(synapseq.NewAppContext())
+	if err != nil {
+		ts.Fatal(err)
+	}
+	relax := builder.NewPreset("relax")
+	relax.Tone(200).Binaural(8).Amplitude(15)
+	relax.Speak(`Say "om" now.`).Voice("Ava (Premium)").SpeechSpeed(0.9).Pan(0.1).Intensity(30).Amplitude(60)
+
+	loaded, err := builder.PresetAt(0, relax).PresetAt(30*time.Second, relax).Load()
+	if err != nil {
+		ts.Fatalf("Load: %v", err)
+	}
+	want := `speak "Say \"om\" now." speed 0.90 voice "Ava (Premium)" effect pan 0.10 intensity 30.00`
+	if content := string(loaded.RawContent()); !strings.Contains(content, want) {
+		ts.Fatalf("content does not contain %q:\n%s", want, content)
+	}
+}

@@ -40,6 +40,7 @@ var completionFlags = map[string]string{
 	"ai-provider":                "Provider compatibility mode for AI generation",
 	"ai-temperature":             "Sampling temperature for AI generation",
 	"ai-timeout":                 "Maximum duration for AI generation",
+	"voices-list":                "List installed text-to-speech voices",
 	"completion-bash":            "Print bash completion script",
 	"completion-zsh":             "Print zsh completion script",
 	"completion-args":            "Print flags with descriptions",

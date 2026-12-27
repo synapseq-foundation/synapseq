@@ -5,6 +5,7 @@
 package audio
 
 import (
+	"github.com/synapseq-foundation/synapseq/v4/internal/audio/audiosource"
 	src "github.com/synapseq-foundation/synapseq/v4/internal/audio/sources"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 )
@@ -91,16 +92,17 @@ func (r *AudioRenderer) mixAmbiance(channel *t.Channel, signal *channelSignalSta
 	return r.applyEffectToStereo(ch, channel, signal, left, right)
 }
 
-func (r *AudioRenderer) mixMusic(channel *t.Channel, signal *channelSignalState, ch, frame int) stereoSample {
+// mixFinite mixes a finite external source (music, speak).
+func (r *AudioRenderer) mixFinite(state *audiosource.Runtime, channel *t.Channel, signal *channelSignalState, ch, frame int) stereoSample {
 	source := src.NewAmbiance(signal.sourceSignal())
 	if signal.effect.Type == t.EffectDoppler {
-		left, right, ok := source.SampleDoppler(r.musicState, ch, r.effectProcessor.DopplerFactor(channel, signal.effect))
+		left, right, ok := source.SampleDoppler(state, ch, r.effectProcessor.DopplerFactor(channel, signal.effect))
 		if !ok {
 			return stereoSample{}
 		}
 		return r.applyEffectToStereo(ch, channel, signal, left, right)
 	}
-	left, right, ok := source.Sample(r.musicState, ch, frame)
+	left, right, ok := source.Sample(state, ch, frame)
 	if !ok {
 		return stereoSample{}
 	}
