@@ -45,6 +45,7 @@ func ApplyTrackOverride(preset *t.Preset, spec *TrackOverrideSpec) error {
 	case t.KeywordTone:
 		if track.Type == t.TrackAmbiance ||
 			track.Type == t.TrackMusic ||
+			track.Type == t.TrackSpeak ||
 			track.Type == t.TrackWhiteNoise ||
 			track.Type == t.TrackPinkNoise ||
 			track.Type == t.TrackBrownNoise {

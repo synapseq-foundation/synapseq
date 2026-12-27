@@ -22,6 +22,11 @@ func AdjustPeriods(last, next *t.Period) error {
 		tr1 := &last.TrackEnd[ch]
 		tr2 := &next.TrackStart[ch]
 
+		if speechBoundary(*tr1, *tr2) {
+			adjustSpeechBoundary(last, next, ch)
+			continue
+		}
+
 		if tr0.Type == t.TrackSilence {
 			tr0.Type = tr2.Type
 			tr0.Carrier = tr2.Carrier
@@ -35,6 +40,7 @@ func AdjustPeriods(last, next *t.Period) error {
 			tr0.Effect.Value = tr2.Effect.Value
 			tr0.Effect.Intensity = tr2.Effect.Intensity
 			tr0.SourceName = tr2.SourceName
+			tr0.Speech = tr2.Speech
 		}
 
 		if tr2.Type == t.TrackSilence {
@@ -46,6 +52,7 @@ func AdjustPeriods(last, next *t.Period) error {
 			tr2.Effect.Value = tr1.Effect.Value
 			tr2.Effect.Type = tr1.Effect.Type
 			tr2.SourceName = tr1.SourceName
+			tr2.Speech = tr1.Speech
 			tr2.Waveform = tr1.Waveform
 			tr2.Space = tr1.Space
 		}
@@ -76,8 +83,37 @@ func AdjustPeriods(last, next *t.Period) error {
 		tr1.Waveform = tr2.Waveform
 		tr1.Space = tr2.Space
 		tr1.SourceName = tr2.SourceName
+		tr1.Speech = tr2.Speech
 	}
 	return nil
+}
+
+// speechBoundary reports whether a speak track starts or stops at the boundary.
+func speechBoundary(last, next t.Track) bool {
+	if last.Type != t.TrackSpeak && next.Type != t.TrackSpeak {
+		return false
+	}
+	return last.Type != next.Type || last.SourceName != next.SourceName
+}
+
+// adjustSpeechBoundary keeps speech out of transitions: it starts at full level
+// on its period start and stops at the period end, while neighbouring tracks
+// crossfade on their own side of the boundary.
+func adjustSpeechBoundary(last, next *t.Period, ch int) {
+	tr0 := &last.TrackStart[ch]
+	tr1 := &last.TrackEnd[ch]
+	tr2 := &next.TrackStart[ch]
+
+	last.CrossfadeOut[ch] = t.TrackCrossfade{}
+	next.CrossfadeIn[ch] = t.TrackCrossfade{}
+
+	if tr1.Type != t.TrackSpeak && isActiveTrack(*tr1) {
+		last.CrossfadeOut[ch] = t.TrackCrossfade{Active: true, Track: *tr1}
+		*tr1 = *lastCrossfadeSteadyTrack(tr0, tr1)
+	}
+	if tr2.Type != t.TrackSpeak && isActiveTrack(*tr2) {
+		next.CrossfadeIn[ch] = t.TrackCrossfade{Active: true, Track: *tr2}
+	}
 }
 
 func requiresBoundaryCrossfade(last, next t.Track) bool {

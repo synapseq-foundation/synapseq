@@ -86,6 +86,10 @@ const (
 	KeywordAmbiance = "ambiance"
 	// Represents a music sound
 	KeywordMusic = "music"
+	// KeywordSpeak is the keyword for text-to-speech tracks
+	KeywordSpeak = "speak"
+	// KeywordVoice selects the voice of a speak track
+	KeywordVoice = "voice"
 	// Represents a modulation effect
 	KeywordModulation = "modulation"
 	// Represents an intensity parameter

@@ -5,6 +5,7 @@
 package audio
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	efx "github.com/synapseq-foundation/synapseq/v4/internal/audio/effects"
 	mus "github.com/synapseq-foundation/synapseq/v4/internal/audio/music"
 	"github.com/synapseq-foundation/synapseq/v4/internal/audio/space"
+	"github.com/synapseq-foundation/synapseq/v4/internal/audio/speak"
 	audiostatus "github.com/synapseq-foundation/synapseq/v4/internal/audio/status"
 	audiosync "github.com/synapseq-foundation/synapseq/v4/internal/audio/sync"
 	wt "github.com/synapseq-foundation/synapseq/v4/internal/audio/wavetable"
@@ -43,6 +45,7 @@ type AudioRenderer struct {
 	spaceProcessor  *space.Processor
 	ambianceState   *amb.Runtime
 	musicState      *mus.Runtime
+	speakState      *speak.Runtime
 
 	// Real-time playback state shown by the progress bar; set from other goroutines.
 	progressMu sync.Mutex
@@ -68,6 +71,8 @@ type AudioRendererOptions struct {
 	Waveforms        []t.WaveformDefinition
 	Transitions      []t.TransitionDefinition
 	Spaces           []t.SpaceDefinition
+	// Synthesize overrides the native speech engine (tests).
+	Synthesize speak.SynthesizeFunc
 }
 
 // NewAudioRenderer creates a new AudioRenderer instance
@@ -113,9 +118,17 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 		return mus.NewLazyAudio(paths, sampleRate)
 	})
 	if err != nil {
-		if ambianceState != nil {
-			ambianceState.Close()
-		}
+		ambianceState.Close()
+		return nil, err
+	}
+	synthesize := ar.Synthesize
+	if synthesize == nil {
+		synthesize = speak.Native
+	}
+	speakState, err := speak.NewRuntime(context.Background(), p, ar.SampleRate, synthesize)
+	if err != nil {
+		ambianceState.Close()
+		musicState.Close()
 		return nil, err
 	}
 
@@ -127,6 +140,7 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 		noiseGenerator:       NewNoiseGenerator(),
 		ambianceState:        ambianceState,
 		musicState:           musicState,
+		speakState:           speakState,
 		AudioRendererOptions: ar,
 	}
 	renderer.effectProcessor = efx.NewProcessor(renderer.SampleRate, renderer.waveTables)
@@ -138,11 +152,15 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 		if renderer.musicState != nil {
 			renderer.musicState.UpdateChannelIndex(ch, periodIdx, trackType)
 		}
+		if renderer.speakState != nil {
+			renderer.speakState.UpdateChannelIndex(ch, periodIdx, trackType)
+		}
 	})
 	renderer.syncEngine.ResetEffect = func(ch int) {
 		renderer.effectProcessor.ResetShift(ch)
 		renderer.ambianceState.ResetDoppler(ch)
 		renderer.musicState.ResetDoppler(ch)
+		renderer.speakState.ResetDoppler(ch)
 	}
 	renderer.syncEngine.ResetSpace = renderer.spaceProcessor.Reset
 
@@ -193,9 +211,8 @@ func (r *AudioRenderer) Render(consume func(samples []int) error) error {
 		if r.ambianceState != nil {
 			r.ambianceState.Close()
 		}
-		if r.musicState != nil {
-			r.musicState.Close()
-		}
+		r.musicState.Close()
+		r.speakState.Close()
 	}()
 
 	runtime := newRenderRuntime(r, consume)

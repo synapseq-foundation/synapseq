@@ -20,6 +20,7 @@ type sequenceBuilder struct {
 	comments      []string
 	loadedExtends map[string]struct{}
 	contentSize   int64
+	speechBudget  t.SpeechBudget
 	optionsLocked bool
 	extendsMode   bool
 }
@@ -128,6 +129,12 @@ func (b *sequenceBuilder) handleTrack(lineNumber int, lineText string, ctx *pars
 	track, err := buildTrackFromDeclaration(b.sourceFile, lineNumber, lineText, decl)
 	if err != nil {
 		return err
+	}
+
+	if track.Type == t.TrackSpeak {
+		if err := b.speechBudget.Add(track.Speech); err != nil {
+			return lineDiagnostic(b.sourceFile, lineNumber, lineText, err.Error())
+		}
 	}
 
 	lastPreset.Track[trackIndex] = *track

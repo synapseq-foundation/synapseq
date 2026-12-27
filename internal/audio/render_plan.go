@@ -318,7 +318,7 @@ func compileSignalState(state planTrackState) compiledSignalState {
 		compiled.Amplitude = amplitude
 		compiled.Increment[0] = frequencyToIncrement(state.sampleRate, state.track.Carrier)
 		compiled.Increment[1] = frequencyToIncrement(state.sampleRate, state.track.Resonance)
-	case t.TrackWhiteNoise, t.TrackPinkNoise, t.TrackBrownNoise, t.TrackAmbiance, t.TrackMusic:
+	case t.TrackWhiteNoise, t.TrackPinkNoise, t.TrackBrownNoise, t.TrackAmbiance, t.TrackMusic, t.TrackSpeak:
 		compiled.Amplitude = amplitude
 	}
 

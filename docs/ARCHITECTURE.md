@@ -131,6 +131,7 @@ The root package owns `AudioRenderer` and the main rendering loop. Supporting re
 - `audio/ambiance` for ambiance-specific policy around external audio: looped playback, ambiance file loading, and source-scoped runtime behavior. WAV is preferred for loopable ambiance; MP3 is supported but may contain codec delay or padding that creates loop gaps;
 - `audio/music` for music-specific policy around external audio: finite playback, music file loading, and channel-scoped runtime behavior. Music does not loop automatically and prefers MP3 before WAV during local path resolution;
 - `audio/effects` for panning, modulation, proportional doppler frequency modulation, full-spectrum SSB frequency shifting and the prism split, waveform morph, and effect runtime helpers;
+- `audio/speak` for speak tracks: it synthesizes every reachable utterance in parallel through `github.com/synapseq-foundation/native-speech` before rendering, then plays the in-memory PCM through `audio/audiosource` with finite playback. Synthesis is too slow for the render loop, so speech is the one external source loaded eagerly;
 - `audio/sources` for compiled source evaluators such as pure tone, binaural, monaural, harmonic box, isochronic, noise, ambiance, and music;
 - `audio/sync` for temporal synchronization and per-period updates;
 - `audio/wavetable` for built-in table generation, custom point interpolation, and dense rendering IDs;
@@ -215,6 +216,7 @@ flowchart LR
 	AUDIO --> EFFECTS[internal/audio/effects]
 	AUDIO --> AMB[internal/audio/ambiance]
 	AUDIO --> MUSIC[internal/audio/music]
+	AUDIO --> SPEAK[internal/audio/speak]
 	AUDIO --> ASRC[internal/audio/audiosource]
 	AUDIO --> WAVETABLE[internal/audio/wavetable]
 	AUDIO --> STATUS[internal/audio/status]
@@ -229,6 +231,7 @@ flowchart LR
 	SYNC --> TYPES
 	AMB --> ASRC
 	MUSIC --> ASRC
+	SPEAK --> ASRC
 	ASRC --> PCM
 	ASRC --> TYPES
 
@@ -302,8 +305,10 @@ flowchart TD
 	Mix --> Effects[audio/effects]
 	Mix --> Ambiance[audio/ambiance]
 	Mix --> Music[audio/music]
+	Mix --> Speak[audio/speak]
 	Ambiance --> AudioSource[audio/audiosource]
 	Music --> AudioSource
+	Speak --> AudioSource
 	Mix --> Wavetable[audio/wavetable]
 	Mix --> Output[audio/output and audio/pcm]
 ```
@@ -312,7 +317,7 @@ At a high level:
 
 1. `core` validates that a loaded sequence is renderable.
 2. `core` builds renderer options from sequence options and `AppContext` verbosity settings.
-3. `internal/audio` constructs an `AudioRenderer` with waveform tables, ambiance/music runtimes, sync engine, and effect processor.
+3. `internal/audio` constructs an `AudioRenderer` with waveform tables, ambiance/music runtimes, pre-synthesized speak runtime, sync engine, and effect processor.
 4. The renderer compiles a temporal plan and resolves per-period cues before entering the hot render loop.
 5. The render loop applies each cue into mutable channel runtime state and then synthesizes PCM samples through the mix loop.
 6. The mixer and effects path consume compiled signal state instead of recomputing semantics directly from `Period` on every chunk.

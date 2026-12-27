@@ -56,6 +56,9 @@ github.com/pkg/errors
 github.com/ruanklein/fmgo
 github.com/ruanklein/fmgo/internal/platform
 github.com/ruanklein/fmgo/internal/process
+# github.com/synapseq-foundation/native-speech v0.1.0
+## explicit; go 1.27.0
+github.com/synapseq-foundation/native-speech
 # go.lsp.dev/jsonrpc2 v1.0.1
 ## explicit; go 1.26
 go.lsp.dev/jsonrpc2

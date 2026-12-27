@@ -62,7 +62,14 @@ type track struct {
 	NoiseSmooth float64    `json:"noiseSmooth"`
 	Effect      effect     `json:"effect"`
 	Space       space      `json:"space"`
+	Speech      *speech    `json:"speech,omitempty"`
 	Line        string     `json:"line"`
+}
+
+type speech struct {
+	Text  string  `json:"text"`
+	Voice string  `json:"voice"`
+	Speed float64 `json:"speed"`
 }
 
 type space struct {
@@ -216,7 +223,12 @@ func presetTracks(preset *t.Preset) []track {
 }
 
 func convertTrack(index int, src *t.Track) track {
+	var sp *speech
+	if src.Type == t.TrackSpeak {
+		sp = &speech{Text: src.Speech.Text, Voice: src.Speech.Voice, Speed: src.Speech.EffectiveSpeed()}
+	}
 	return track{
+		Speech:    sp,
 		Index:     index,
 		Waveform:  src.Waveform.String(),
 		Type:      src.Type.String(),

@@ -53,6 +53,38 @@ func (p *Preset) Music(name string) *Preset {
 	})
 }
 
+// Speak adds a text-to-speech track.
+func (p *Preset) Speak(text string) *Preset {
+	return p.addTrack(t.Track{
+		Type:     t.TrackSpeak,
+		Speech:   t.Speech{Text: text},
+		Waveform: t.WaveformSine,
+	})
+}
+
+// Voice sets the voice of the last speak track.
+func (p *Preset) Voice(name string) *Preset {
+	if track := p.speakTrack(); track != nil {
+		track.Speech.Voice = name
+	}
+	return p
+}
+
+// SpeechSpeed sets the speed multiplier (0.5 to 2) of the last speak track.
+func (p *Preset) SpeechSpeed(value float64) *Preset {
+	if track := p.speakTrack(); track != nil {
+		track.Speech.Speed = value
+	}
+	return p
+}
+
+func (p *Preset) speakTrack() *t.Track {
+	if track := p.lastTrack(); track != nil && track.Type == t.TrackSpeak {
+		return track
+	}
+	return nil
+}
+
 // White adds a white noise track.
 func (p *Preset) White(smooth float64) *Preset {
 	return p.addTrack(t.Track{

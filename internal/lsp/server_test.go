@@ -269,3 +269,72 @@ func TestPrismEditor(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestSemanticTokensClassifySpeak(t *testing.T) {
+	got := decodeSemanticTokenData(semanticTokenData(`  speak "Relax now" speed 0.9 voice "Ava (Premium)" amplitude 60`))
+	want := []uint32{semanticTokenKeyword, semanticTokenString, semanticTokenParameter, semanticTokenNumber, semanticTokenParameter, semanticTokenString, semanticTokenParameter, semanticTokenNumber}
+	if len(got) != len(want) {
+		t.Fatalf("semantic tokens = %#v", got)
+	}
+	for i := range want {
+		if got[i].tokenType != want[i] {
+			t.Fatalf("token %d type = %d, want %d (%#v)", i, got[i].tokenType, want[i], got)
+		}
+	}
+	if got[1].start != 8 || got[1].length != 11 {
+		t.Fatalf("quoted text span = %+v, want start 8 length 11", got[1])
+	}
+}
+
+func TestSpeakCompletion(t *testing.T) {
+	tests := []struct {
+		prefix string
+		want   []string
+	}{
+		{`  `, nil},
+		{`  speak `, []string{`""`}},
+		{`  speak "Relax `, []string{}},
+		{`  speak "Relax." `, []string{types.KeywordSpeed, types.KeywordVoice, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  speak "Relax." speed 1 `, []string{types.KeywordVoice, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  speak "Relax." voice x `, []string{types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  speak "Relax." amplitude `, []string{types.KeywordLeft}},
+	}
+	for _, tt := range tests {
+		got := completionValues(tt.prefix, symbols{})
+		if tt.want == nil {
+			if !slices.Contains(got, types.KeywordSpeak) {
+				t.Fatalf("completion %q = %v, want speak", tt.prefix, got)
+			}
+			continue
+		}
+		if !slices.Equal(got, tt.want) && !(len(got) == 0 && len(tt.want) == 0) {
+			t.Fatalf("completion %q = %v, want %v", tt.prefix, got, tt.want)
+		}
+	}
+}
+
+func TestSyntaxDiagnosticsAcceptSpeak(t *testing.T) {
+	text := "relax\n  speak \"Relax, now.\" speed 0.9 voice \"Ava (Premium)\" amplitude 60\n00:00:00 relax\n00:01:00 relax\n"
+	if diagnostics := syntaxDiagnostics(text); len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %+v", diagnostics)
+	}
+	bad := "relax\n  speak \"Relax amplitude 60\n00:00:00 relax\n00:01:00 relax\n"
+	if diagnostics := syntaxDiagnostics(bad); len(diagnostics) == 0 {
+		t.Fatal("unterminated speak text must be reported")
+	}
+}
+
+func TestSemanticTokensHighlightSpeakPauses(t *testing.T) {
+	got := decodeSemanticTokenData(semanticTokenData(`  speak "In. {2s} Out \{x}" amplitude 60`))
+	want := []semanticToken{
+		{line: 0, start: 2, length: 5, tokenType: semanticTokenKeyword},
+		{line: 0, start: 8, length: 5, tokenType: semanticTokenString},
+		{line: 0, start: 13, length: 4, tokenType: semanticTokenNumber},
+		{line: 0, start: 17, length: 10, tokenType: semanticTokenString},
+		{line: 0, start: 28, length: 9, tokenType: semanticTokenParameter},
+		{line: 0, start: 38, length: 2, tokenType: semanticTokenNumber},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("semantic tokens = %#v, want %#v", got, want)
+	}
+}

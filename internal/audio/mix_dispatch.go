@@ -35,7 +35,9 @@ func (r *AudioRenderer) mixChannelSample(ch, frame int) stereoSample {
 	case t.TrackAmbiance:
 		return r.mixAmbiance(channel, signal, ch, frame)
 	case t.TrackMusic:
-		return r.mixMusic(channel, signal, ch, frame)
+		return r.mixFinite(r.musicState, channel, signal, ch, frame)
+	case t.TrackSpeak:
+		return r.mixFinite(r.speakState, channel, signal, ch, frame)
 	default:
 		return stereoSample{}
 	}

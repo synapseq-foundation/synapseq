@@ -56,7 +56,7 @@ Suggest `<source-stem>-v2.spsq` by default. If the source already ends in `-vN`,
 For every target:
 
 1. read the complete file with line numbers;
-2. locate each `@extends`, `@ambiance`, and `@music`;
+2. locate each `@extends`, `@ambiance`, `@music`, and `speak` track;
 3. read accessible local `.spsc` dependencies completely;
 4. verify local resource resolution and note inaccessible remote resources;
 5. do not characterize uninspected audio from a filename alone.

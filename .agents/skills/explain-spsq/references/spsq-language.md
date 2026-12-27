@@ -171,6 +171,21 @@ Modifiers are exclusive to isochronic declarations, including `.spsc`; unknown, 
 
 These tracks play declared external resources. Ambiance loops; music is finite. Explain their configured role without inferring the recording's contents beyond supplied names or comments.
 
+### Speak (text-to-speech)
+
+```spsq
+  speak "You are entering a deep calm." amplitude 60
+  speak "Breathe in slowly." speed 0.9 voice "Ava (Premium)" effect pan 0.1 intensity 30 amplitude 60
+  speak "Say \"om\"." voice Samantha amplitude 55
+  speak "Inhale slowly. {4s} Now exhale." speed 0.9 amplitude 60
+```
+
+`speak` speaks quoted text with the operating system's voice (AVSpeechSynthesizer on macOS, SAPI 5 on Windows; Linux renders an error). Text uses double quotes with only the `\"`, `\\`, and `\{` escapes and must contain spoken text. Optional `speed` (`0.5` to `2.0`, default `1.0`; macOS bottoms out near `0.56`) comes before optional `voice`, which takes a voice ID or name, quoted when it contains spaces; omit it for the system default. `synapseq -voices-list` lists installed voices. Effects, `space`, amplitude, and overrides follow `music`; there is no `tone` override.
+
+Insert exact pauses between phrases with `{2s}`, `{1.5s}`, or `{500ms}` (50 ms to 60 s), for example `speak "Inhale slowly. {4s} Now exhale." amplitude 60`; a leading pause delays the speech within its period, adjacent pauses add up, and `\{` writes a literal brace. Any other `{` that is not a valid pause is an error. Limits: at most 1,000 spoken characters per `speak` track (pause markers and escapes do not count; accented letters count as one), at most 5 minutes of pauses per track, and at most 10,000 distinct spoken characters per sequence, including `@extends` (a phrase repeated with the same voice and speed counts once). Exceeding a limit is a validation error. Each phrase between pauses is synthesized separately and ends with sentence intonation, so place pauses between sentences or clauses.
+
+Speech plays once from the start of its period at full level and never fades: the preceding period does not transition toward it, and it stops at its period end while neighbouring tracks crossfade on their own side. Consecutive periods with the same text, voice, and speed continue playback instead of restarting. Speech longer than its period, pauses included, is cut, so size the period to the phrases plus pauses. All speech is synthesized before rendering, which delays the start but keeps playback real-time.
+
 ### Effects and levels
 
 - `pan` moves stereo position; intensity is the dry/wet percentage, so `0` preserves the original stereo signal and `100` applies the full waveform-driven pan.
