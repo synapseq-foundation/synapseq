@@ -171,7 +171,7 @@ Check:
 - external resource names match declarations.
 - custom points are interpreted as evenly spaced bipolar values (`0 -> -1`, `50 -> 0`, `100 -> +1`) with circular linear interpolation;
 - an isochronic custom waveform shapes both carrier and gate in `standard`/`short`, while `wide` uses it only for the carrier;
-- a non-sine waveform with `doppler` intentionally shapes tone pitch or external playback-speed movement;
+- a non-sine waveform with `doppler` intentionally shapes tone pitch or external playback-speed movement; `doppler` intensity is modulation depth (±20% at `100`), its value is the sweep rate in Hz, binaural/monaural/box beats stay exact under it, and `doppler 0` is inert;
 - waveform prefixes on ambiance/music affect pan, modulation, or Doppler playback-speed motion, not the external PCM itself; Doppler preserves source stereo, uses a cursor independent from other tracks, and resumes position when returning to fixed speed, while `shift` uses a fixed quadrature oscillator;
 - `shift` values are total Hz separation, intensity scales the shifted share linearly from none at `0` to an equal dry/shifted mix at `100` (the strongest effect), adding copies translated by `+value/2` Hz left and `-value/2` Hz right, each ear shifted separately;
 - `pan` intensity is dry/wet: zero preserves the original stereo signal and full intensity applies the waveform-driven pan;

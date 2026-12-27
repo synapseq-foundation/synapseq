@@ -76,7 +76,7 @@ Effects:
 
 - `pan` moves stereo position, with intensity controlling the dry/wet blend;
 - `modulation` varies amplitude;
-- `doppler` adds pitch motion to tone tracks and subtle stereo-preserving playback-speed motion to ambiance and music tracks; it is not available on noise.
+- `doppler` adds periodic proportional frequency modulation (value = sweeps per second, intensity = depth up to ±20%) to tone tracks and stereo-preserving playback-speed motion to ambiance and music tracks; multi-oscillator tones keep their beat exact; it is not available on noise.
 - `shift` gives any supported source opposing full-spectrum frequency offsets, each ear shifted separately.
 - `space` moves the track's mid signal on a path around the listener with HRTF cues (interaural time, level, and spectral shape) and keeps its side signal on its own ears.
 

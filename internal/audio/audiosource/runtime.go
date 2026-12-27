@@ -6,8 +6,10 @@ package audiosource
 
 import (
 	"fmt"
+	"math"
 	"sort"
 
+	p "github.com/synapseq-foundation/synapseq/v4/internal/audio/pcm"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 )
 
@@ -69,6 +71,8 @@ type Runtime struct {
 	dopplerHead  [t.NumberOfChannels]int
 	dopplerCount [t.NumberOfChannels]int
 	dopplerPos   [t.NumberOfChannels]float64
+	dopplerPrev  [t.NumberOfChannels][stereoChannels]int
+	dopplerReady [t.NumberOfChannels]bool
 	dopplerMask  [t.NumberOfChannels]bool
 	periodStart  [][]int
 	err          error
@@ -430,31 +434,47 @@ func (ar *Runtime) SampleDoppler(ch int, rate float64) (int, int, bool) {
 		rate = 1
 	}
 
-	if !ar.ensureDopplerFrames(ch, int(ar.dopplerPos[ch])+2) {
+	if !ar.ensureDopplerFrames(ch, int(ar.dopplerPos[ch])+3) {
 		return 0, 0, false
+	}
+	if !ar.dopplerReady[ch] {
+		ar.dopplerPrev[ch] = [stereoChannels]int{ar.dopplerFrameSample(ch, 0, 0), ar.dopplerFrameSample(ch, 0, 1)}
+		ar.dopplerReady[ch] = true
 	}
 
 	position := ar.dopplerPos[ch]
 	frame := int(position)
 	fraction := position - float64(frame)
-	left := interpolateSample(
-		ar.dopplerFrameSample(ch, frame, 0),
-		ar.dopplerFrameSample(ch, frame+1, 0),
-		fraction,
-	)
-	right := interpolateSample(
-		ar.dopplerFrameSample(ch, frame, 1),
-		ar.dopplerFrameSample(ch, frame+1, 1),
-		fraction,
-	)
+	left := ar.dopplerHermite(ch, frame, 0, fraction)
+	right := ar.dopplerHermite(ch, frame, 1, fraction)
 
 	next := position + rate
 	consumed := int(next)
 	ar.dopplerPos[ch] = next - float64(consumed)
 	if consumed > 0 {
+		ar.dopplerPrev[ch] = [stereoChannels]int{
+			ar.dopplerFrameSample(ch, consumed-1, 0),
+			ar.dopplerFrameSample(ch, consumed-1, 1),
+		}
 		ar.consumeDopplerFrames(ch, consumed)
 	}
 	return left, right, true
+}
+
+// dopplerHermite interpolates between frame and frame+1 with a 4-point cubic
+// Hermite (Catmull-Rom) kernel; frame -1 before the buffer head is dopplerPrev.
+func (ar *Runtime) dopplerHermite(ch, frame, channel int, fraction float64) int {
+	before := ar.dopplerPrev[ch][channel]
+	if frame > 0 {
+		before = ar.dopplerFrameSample(ch, frame-1, channel)
+	}
+	return hermiteSample(
+		before,
+		ar.dopplerFrameSample(ch, frame, channel),
+		ar.dopplerFrameSample(ch, frame+1, channel),
+		ar.dopplerFrameSample(ch, frame+2, channel),
+		fraction,
+	)
 }
 
 // ResetDoppler discards the independent PCM cursor for one sequencer channel.
@@ -470,6 +490,7 @@ func (ar *Runtime) ResetDoppler(ch int) {
 	ar.dopplerHead[ch] = 0
 	ar.dopplerCount[ch] = 0
 	ar.dopplerPos[ch] = 0
+	ar.dopplerReady[ch] = false
 }
 
 func (ar *Runtime) ensureDopplerFrames(ch, needed int) bool {
@@ -596,8 +617,13 @@ func (ar *Runtime) closeDopplerAudio(ch int) {
 	ar.dopplerAudio[ch] = nil
 }
 
-func interpolateSample(start, end int, fraction float64) int {
-	return start + int(float64(end-start)*fraction)
+func hermiteSample(before, start, end, after int, fraction float64) int {
+	y0, y1, y2, y3 := float64(before), float64(start), float64(end), float64(after)
+	c1 := 0.5 * (y2 - y0)
+	c2 := y0 - 2.5*y1 + 2*y2 - 0.5*y3
+	c3 := 0.5*(y3-y0) + 1.5*(y1-y2)
+	value := ((c3*fraction+c2)*fraction+c1)*fraction + y1
+	return int(min(max(math.Round(value), p.MinValue), p.MaxValue))
 }
 
 func (ar *Runtime) audioForChannel(ch int) (SampleAudio, error) {
