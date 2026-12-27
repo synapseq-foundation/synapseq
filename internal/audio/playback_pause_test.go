@@ -17,7 +17,7 @@ func TestSetPausedBeforeAndAfterAttachProgress(t *testing.T) {
 	r.SetPaused(true) // no progress bar yet: must not panic
 	r.SetPlaybackVolume(70)
 
-	progress := audiostatus.NewProgress(nil, false, 1000, 100, nil, audiostatus.NoPlaybackControls)
+	progress := audiostatus.NewProgress(audiostatus.ProgressOptions{TotalMs: 1000, TotalFrames: 100})
 	r.attachProgress(progress)
 	r.SetPaused(false)
 
