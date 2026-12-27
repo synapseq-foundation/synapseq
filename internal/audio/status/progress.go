@@ -11,45 +11,10 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
-	"github.com/fatih/color"
-	"github.com/synapseq-foundation/synapseq/v4/internal/palette"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 	"golang.org/x/term"
 )
-
-const pausedLabel = "paused"
-
-// PlaybackControls selects the key hints shown in the progress bar footer.
-type PlaybackControls int
-
-const (
-	// NoPlaybackControls shows no footer hints (file export).
-	NoPlaybackControls PlaybackControls = iota
-	// StopControl shows the Ctrl+C stop hint.
-	StopControl
-	// KeyboardControls shows the Ctrl+C stop, space pause, +/- volume, and m mute hints.
-	KeyboardControls
-)
-
-// hint returns the footer text for the controls in the current playback state,
-// or "" for none. Space shows the action it performs: Pause while playing, Play
-// while paused.
-func (c PlaybackControls) hint(paused bool, volume int) string {
-	switch c {
-	case StopControl:
-		return "Stop (ctrl+c)"
-	case KeyboardControls:
-		action := "Pause"
-		if paused {
-			action = "Play"
-		}
-		return fmt.Sprintf("Stop (ctrl+c) | %s (space) | Volume %d%% (+/-) | Mute (m)", action, volume)
-	default:
-		return ""
-	}
-}
 
 // Progress displays consumed audio frames, independently of render speed.
 // Render calls come from the render loop; SetPaused may come from another
@@ -68,15 +33,40 @@ type Progress struct {
 	lastUpdate  time.Time
 	controls    PlaybackControls
 	paused      bool
+	finished    bool
 	volume      int
 	frames      int64
+	segments    []timelineSegment
 }
 
-// NewProgress creates a progress display. controls selects the playback key
-// hints shown in the bottom border of the boxed layout.
-func NewProgress(out io.Writer, colors bool, totalMs int, totalFrames int64, periods []t.Period, controls PlaybackControls) *Progress {
-	p := &Progress{out: out, colors: colors, totalMs: totalMs, totalFrames: totalFrames, now: time.Now, periods: periods, controls: controls, volume: 100}
-	if file, ok := out.(*os.File); ok && os.Getenv("TERM") != "dumb" && term.IsTerminal(int(file.Fd())) {
+// ProgressOptions configures a progress display.
+type ProgressOptions struct {
+	// Out receives the display; nil disables it.
+	Out    io.Writer
+	Colors bool
+	// TotalMs and TotalFrames are the sequence duration and audio length.
+	TotalMs     int
+	TotalFrames int64
+	// Periods drive the preset title and timeline.
+	Periods []t.Period
+	// Controls selects the playback key hints in the bottom border.
+	Controls PlaybackControls
+}
+
+// NewProgress creates a progress display.
+func NewProgress(opts ProgressOptions) *Progress {
+	p := &Progress{
+		out:         opts.Out,
+		colors:      opts.Colors,
+		totalMs:     opts.TotalMs,
+		totalFrames: opts.TotalFrames,
+		now:         time.Now,
+		periods:     opts.Periods,
+		controls:    opts.Controls,
+		volume:      100,
+		segments:    buildSegments(opts.Periods, opts.TotalMs),
+	}
+	if file, ok := opts.Out.(*os.File); ok && os.Getenv("TERM") != "dumb" && term.IsTerminal(int(file.Fd())) {
 		p.terminal = true
 		p.size = func() (int, int) {
 			width, height, err := term.GetSize(int(file.Fd()))
@@ -126,6 +116,7 @@ func (p *Progress) Finish(frames int64, success bool) {
 	}
 	// The final state is never paused, including a playback stopped while paused.
 	p.paused = false
+	p.finished = true
 	complete := success && frames >= p.totalFrames
 	if p.terminal {
 		p.draw(frames, complete)
@@ -205,162 +196,4 @@ func (p *Progress) draw(frames int64, complete bool) {
 		p.lastLines = append(p.lastLines, line.columns)
 	}
 	fmt.Fprint(p.out, output.String())
-}
-
-type progressLine struct {
-	text    string
-	columns int
-}
-
-func (p *Progress) layout(percent, elapsed, width, height int) []progressLine {
-	available := max(0, width-1)
-	if width < 20 || height < 5 {
-		text := p.line(percent, elapsed, available)
-		colors := p.colors
-		p.colors = false
-		columns := utf8.RuneCountInString(p.line(percent, elapsed, available))
-		p.colors = colors
-		return []progressLine{{text, columns}}
-	}
-	if width < 40 {
-		inner := max(0, available-2)
-		name, columns := p.titleLine(elapsed, percent == 100, inner)
-		bar := p.bar(percent, inner)
-		return []progressLine{{" " + name, 1 + columns}, {" " + bar, 1 + inner}}
-	}
-	// Two outer margin columns per side, borders, and one padding column per side.
-	boxWidth := available - 4
-	inner := boxWidth - 4
-	row := func(text string, columns int) progressLine {
-		return progressLine{"  " + p.paint("│", palette.MutedWarm) + " " + text + strings.Repeat(" ", max(0, inner-columns)) + " " + p.paint("│", palette.MutedWarm), 2 + boxWidth}
-	}
-	name, columns := p.titleLine(elapsed, percent == 100, inner-2)
-	title := p.labeledBorder("╭", "╮", name, columns, boxWidth)
-	hint := p.controls.hint(p.paused, p.volume)
-	footer := p.labeledBorder("╰", "╯", p.paint(hint, palette.MutedWarm), len(hint), boxWidth)
-	return []progressLine{title, row(p.bar(percent, inner), inner), footer}
-}
-
-// titleLine is the preset title, prefixed with "paused · " while paused.
-func (p *Progress) titleLine(elapsed int, complete bool, width int) (string, int) {
-	if !p.paused {
-		return p.presetLine(elapsed, complete, width)
-	}
-	if width < len(pausedLabel) {
-		return "", 0
-	}
-	label := p.paint(pausedLabel, palette.Ochre)
-	name, columns := p.presetLine(elapsed, complete, width-len(pausedLabel)-3)
-	if columns == 0 || width < len(pausedLabel)+3+5 {
-		return label, len(pausedLabel)
-	}
-	return label + p.paint(" · ", palette.MutedWarm) + name, len(pausedLabel) + 3 + columns
-}
-
-// labeledBorder centers text in a horizontal box border, or draws a plain
-// border when there is no text or it does not fit.
-func (p *Progress) labeledBorder(left, right, text string, columns, boxWidth int) progressLine {
-	remaining := boxWidth - 4 - columns
-	if columns == 0 || remaining < 0 {
-		return progressLine{"  " + p.paint(left+strings.Repeat("─", boxWidth-2)+right, palette.MutedWarm), 2 + boxWidth}
-	}
-	l := remaining / 2
-	return progressLine{"  " + p.paint(left+strings.Repeat("─", l)+" ", palette.MutedWarm) + text +
-		p.paint(" "+strings.Repeat("─", remaining-l)+right, palette.MutedWarm), 2 + boxWidth}
-}
-
-func (p *Progress) presetLine(elapsed int, complete bool, width int) (string, int) {
-	current, next := p.presetNames(elapsed, complete)
-	if current == next || next == "" || width < 5 {
-		current = truncateProgress(current, width)
-		return p.paint(current, palette.Terracotta), utf8.RuneCountInString(current)
-	}
-	left := (width - 3 + 1) / 2
-	right := width - 3 - left
-	// Give unused space from a short name to the other name.
-	if len(current) < left {
-		right += left - len(current)
-		left = len(current)
-	}
-	if len(next) < right {
-		left += right - len(next)
-		right = len(next)
-	}
-	current = truncateProgress(current, left)
-	next = truncateProgress(next, right)
-	return p.paint(current, palette.Terracotta) + p.paint(" → ", palette.Ochre) + p.paint(next, palette.Green), utf8.RuneCountInString(current) + 3 + utf8.RuneCountInString(next)
-}
-
-func (p *Progress) presetNames(elapsed int, complete bool) (string, string) {
-	if len(p.periods) == 0 {
-		return "", ""
-	}
-	index := 0
-	if complete {
-		index = len(p.periods) - 1
-	} else {
-		for index+1 < len(p.periods) && elapsed >= p.periods[index+1].Time {
-			index++
-		}
-	}
-	current := p.periods[index].PresetName
-	if index+1 < len(p.periods) {
-		return current, p.periods[index+1].PresetName
-	}
-	return current, ""
-}
-
-func (p *Progress) bar(percent, width int) string {
-	label := fmt.Sprintf("%d%%", percent)
-	cells := max(0, width-len(label)-2)
-	filled := cells * percent / 100
-	return p.paint(strings.Repeat("█", filled), palette.Green) + p.paint(strings.Repeat("░", cells-filled), palette.MutedWarm) + "  " + p.paint(label, palette.Terracotta)
-}
-
-func truncateProgress(text string, width int) string {
-	runes := []rune(text)
-	if width <= 0 {
-		return ""
-	}
-	if len(runes) <= width {
-		return text
-	}
-	return string(runes[:width-1]) + "…"
-}
-
-func (p *Progress) line(percent, elapsed, width int) string {
-	label := fmt.Sprintf("%d%%", percent)
-	if p.paused {
-		label = pausedLabel + " " + label
-	}
-	times := "  " + progressTime(elapsed) + " / " + progressTime(p.totalMs)
-	barWidth := width - 3 - len(label) - len(times)
-	if barWidth < 8 {
-		times = ""
-		barWidth = width - 3 - len(label)
-	}
-	if barWidth < 8 {
-		if len(label) > width {
-			label = label[:width]
-		}
-		return p.paint(label, palette.Terracotta)
-	}
-	filled := barWidth * percent / 100
-	return "[" + p.paint(strings.Repeat("█", filled), palette.Green) +
-		p.paint(strings.Repeat("░", barWidth-filled), palette.MutedWarm) + "] " +
-		p.paint(label, palette.Terracotta) + p.paint(times, palette.MutedWarm)
-}
-
-func (p *Progress) paint(text string, token palette.RGBColor) string {
-	if !p.colors {
-		return text
-	}
-	style := color.RGB(token.R(), token.G(), token.B())
-	style.EnableColor()
-	return style.Sprint(text)
-}
-
-func progressTime(ms int) string {
-	seconds := max(0, ms) / 1000
-	return fmt.Sprintf("%02d:%02d:%02d", seconds/3600, seconds/60%60, seconds%60)
 }
