@@ -43,7 +43,7 @@ func (r *AudioRenderer) mixChannelSample(ch, frame int) stereoSample {
 
 func (r *AudioRenderer) applyEffectToMono(ch int, channel *t.Channel, signal *channelSignalState, sample int) stereoSample {
 	if signal.effect.Type == t.EffectShift {
-		left, right := r.effectProcessor.ApplyShift(ch, signal.effect, sample, sample)
+		left, right := r.effectProcessor.ApplyShiftMono(ch, signal.effect, sample)
 		return r.finishSample(ch, signal, left, right)
 	}
 	left, right := r.effectProcessor.ApplyEffectToMono(channel, signal.effect, signal.waveform, sample)
