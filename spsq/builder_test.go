@@ -176,6 +176,7 @@ func TestBuilderShiftOnGeneratedTracks(t *testing.T) {
 	focus.Tone(300).Shift(10).Intensity(25).Amplitude(20)
 	focus.Tone(300).Binaural(8).Shift(4).Intensity(20).Amplitude(20)
 	focus.Pink(30).Shift(8).Intensity(20).Amplitude(15)
+	focus.Tone(240).Prism(8).Intensity(50).Amplitude(20)
 
 	loaded, err := builder.
 		PresetAt(0, focus).
@@ -189,6 +190,7 @@ func TestBuilderShiftOnGeneratedTracks(t *testing.T) {
 		"tone 300.00 effect shift 10.00 intensity 25.00 amplitude left 20.00 right 20.00",
 		"tone 300.00 binaural left-right 8.00 effect shift 4.00 intensity 20.00 amplitude left 20.00 right 20.00",
 		"noise pink smooth 30.00 effect shift 8.00 intensity 20.00 amplitude left 15.00 right 15.00",
+		"tone 240.00 effect prism 8.00 intensity 50.00 amplitude left 20.00 right 20.00",
 	} {
 		if !strings.Contains(content, expected) {
 			t.Fatalf("generated content missing %q:\n%s", expected, content)

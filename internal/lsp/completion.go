@@ -73,6 +73,9 @@ func trackCompletions(fields []string, index symbols) []string {
 	if len(fields) <= 1 {
 		return []string{t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordWaveform, t.KeywordTrack}
 	}
+	if fields[len(fields)-1] == t.KeywordEffect {
+		return effectCompletions(fields)
+	}
 	if fields[0] == t.KeywordWaveform && len(fields) == 1 {
 		return append([]string{t.KeywordSine, t.KeywordSquare, t.KeywordTriangle, t.KeywordSawtooth}, index.waveforms...)
 	}
@@ -107,6 +110,16 @@ func trackCompletions(fields []string, index symbols) []string {
 		return []string{t.KeywordBinaural, t.KeywordMonaural, t.KeywordIsochronic, t.KeywordBox, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude}
 	}
 	return []string{t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude, t.KeywordSmooth, t.KeywordIntensity}
+}
+
+// effectCompletions lists the effects accepted by the track source; noise has no doppler.
+func effectCompletions(fields []string) []string {
+	for _, field := range fields {
+		if field == t.KeywordNoise {
+			return []string{t.KeywordPan, t.KeywordModulation, t.KeywordShift, t.KeywordPrism}
+		}
+	}
+	return []string{t.KeywordPan, t.KeywordModulation, t.KeywordDoppler, t.KeywordShift, t.KeywordPrism}
 }
 
 // spaceCompletions follows "space <name> speed <value>" before amplitude.

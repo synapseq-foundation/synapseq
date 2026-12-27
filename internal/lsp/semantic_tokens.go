@@ -87,6 +87,7 @@ var syntaxParameters = map[string]struct{}{
 	t.KeywordModulation: {},
 	t.KeywordDoppler:    {},
 	t.KeywordShift:      {},
+	t.KeywordPrism:      {},
 	t.KeywordIntensity:  {},
 	t.KeywordSmooth:     {},
 	t.KeywordTrack:      {},

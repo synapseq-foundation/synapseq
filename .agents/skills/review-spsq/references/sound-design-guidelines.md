@@ -78,6 +78,7 @@ Effects:
 - `modulation` varies amplitude;
 - `doppler` adds periodic proportional frequency modulation (value = sweeps per second, intensity = depth up to ±20%) to tone tracks and stereo-preserving playback-speed motion to ambiance and music tracks; multi-oscillator tones keep their beat exact; it is not available on noise.
 - `shift` gives any supported source opposing full-spectrum frequency offsets, each ear shifted separately.
+- `prism` splits each ear of any supported source into centred Harmonic Box X style copies (left `±3f/2`, right `±f/2`), creating binaural `f`, monaural `3f` and `f`, and crossed `2f` beats from music or noise; at high intensity it replaces the original with four detuned copies, which can blur melodic material.
 - `space` moves the track's mid signal on a path around the listener with HRTF cues (interaural time, level, and spectral shape) and keeps its side signal on its own ears.
 
 Multiple simultaneous pan movements can occupy the stereo field. Multiple modulation effects can make the mix breathe or pulse competitively. Doppler plus carrier/beat interpolation can create compound pitch motion. High shift intensity can add components to tones, change harmonic ratios, decorrelate noise, and color complex material; multiple shifted tracks can make the spectrum and stereo field less stable.

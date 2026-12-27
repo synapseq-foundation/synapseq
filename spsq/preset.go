@@ -199,6 +199,11 @@ func (p *Preset) Shift(value float64) *Preset {
 	return p.setEffect(t.EffectShift, value)
 }
 
+// Prism adds a centred Harmonic Box X style frequency split effect to the last track.
+func (p *Preset) Prism(value float64) *Preset {
+	return p.setEffect(t.EffectPrism, value)
+}
+
 // Intensity sets the effect intensity on the last track.
 func (p *Preset) Intensity(value float64) *Preset {
 	track := p.lastTrack()

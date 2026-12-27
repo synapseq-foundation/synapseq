@@ -130,7 +130,7 @@ The root package owns `AudioRenderer` and the main rendering loop. Supporting re
 - `audio/audiosource` for shared WAV/MP3 external audio mechanics: loading callbacks, decoding, caching, resampling, sample reading, playback mode handling, named-source indexing, and prepared runtime buffers;
 - `audio/ambiance` for ambiance-specific policy around external audio: looped playback, ambiance file loading, and source-scoped runtime behavior. WAV is preferred for loopable ambiance; MP3 is supported but may contain codec delay or padding that creates loop gaps;
 - `audio/music` for music-specific policy around external audio: finite playback, music file loading, and channel-scoped runtime behavior. Music does not loop automatically and prefers MP3 before WAV during local path resolution;
-- `audio/effects` for panning, modulation, proportional doppler frequency modulation, full-spectrum SSB frequency shifting, waveform morph, and effect runtime helpers;
+- `audio/effects` for panning, modulation, proportional doppler frequency modulation, full-spectrum SSB frequency shifting and the prism split, waveform morph, and effect runtime helpers;
 - `audio/sources` for compiled source evaluators such as pure tone, binaural, monaural, harmonic box, isochronic, noise, ambiance, and music;
 - `audio/sync` for temporal synchronization and per-period updates;
 - `audio/wavetable` for built-in table generation, custom point interpolation, and dense rendering IDs;
@@ -345,7 +345,7 @@ Within `internal/audio/effects`, the supporting effect processor code is also no
 
 - `morph.go` owns waveform morph resolution from channel state;
 - `waveform.go` owns waveform lookup and interpolation helpers;
-- `doppler.go`, `modulation.go`, `pan.go`, and `shift.go` own their respective effect families;
+- `doppler.go`, `modulation.go`, `pan.go`, `shift.go`, and `prism.go` own their respective effect families (`prism` reuses the shift all-pass state);
 - `shift.go` owns per-channel, per-ear IIR all-pass Hilbert state, parameter smoothing, and quadrature oscillator phase outside the domain model;
 - `apply.go`, `runtime.go`, and `smoothing.go` hold effect dispatch, phase advancement, and smoothing state.
 

@@ -112,6 +112,8 @@ const (
 	KeywordDoppler = "doppler"
 	// Represents a frequency shift effect
 	KeywordShift = "shift"
+	// Represents a centred Harmonic Box X style frequency split effect
+	KeywordPrism = "prism"
 	// Represents a smooth
 	KeywordSmooth = "smooth"
 	// Represents a spatial movement
