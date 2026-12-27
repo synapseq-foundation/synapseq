@@ -10,63 +10,76 @@ import (
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 )
 
+// Full-spectrum SSB frequency shifter using a polyphase IIR all-pass Hilbert pair
+// (Olli Niemitalo, public domain). Left moves up and right down by Value/2.
 const (
-	shiftTaps   = 63
-	shiftCenter = shiftTaps / 2
+	shiftAllpassSections = 4
+	// Intensity 100 is an equal dry/shifted mix, where the beating between the
+	// original and shifted components is deepest.
+	shiftMaxWet          = 0.5
+	shiftSmoothingTimeMs = 8.0
+	twoPi                = 2 * math.Pi
 )
 
-type shiftState struct {
-	history       [shiftTaps]float64
-	writeIndex    int
-	oscillatorSin float64
-	oscillatorCos float64
-	deltaSin      float64
-	deltaCos      float64
-	separation    float64
-	initialized   bool
-	samples       uint32
+var (
+	shiftInPhaseGains    = squaredGains([shiftAllpassSections]float64{0.4021921162426, 0.8561710882420, 0.9722909545651, 0.9952884791278})
+	shiftQuadratureGains = squaredGains([shiftAllpassSections]float64{0.6923878, 0.9360654322959, 0.9882295226860, 0.9987488452737})
+)
+
+type allpassSection struct {
+	x1, x2 float64
+	y1, y2 float64
 }
 
-// ApplyShift derives a mono wet signal and shifts it symmetrically between the
-// stereo channels. The original stereo signal remains the dry path.
+type allpassChain [shiftAllpassSections]allpassSection
+
+type quadratureFilter struct {
+	inPhase         allpassChain
+	quadrature      allpassChain
+	quadratureDelay float64
+}
+
+type shiftState struct {
+	left        quadratureFilter
+	right       quadratureFilter
+	phase       float64
+	separation  float64
+	intensity   float64
+	initialized bool
+}
+
+// ApplyShift frequency-shifts each stereo channel independently.
 func (p *Processor) ApplyShift(ch int, effect t.Effect, left, right int) (int, int) {
 	if ch < 0 || ch >= len(p.shiftStates) {
 		return left, right
 	}
 
 	state := &p.shiftStates[ch]
-	state.updateOscillator(p.sampleRate, effect.Value)
+	cos, sin, wet := state.advance(p, effect)
+	inLeft, quadLeft := state.left.process(float64(left))
+	inRight, quadRight := state.right.process(float64(right))
 
-	mono := (float64(left) + float64(right)) * 0.5
-	state.history[state.writeIndex] = mono
-	delayed := state.history[ringIndex(state.writeIndex-shiftCenter)]
-
-	var quadrature float64
-	for tap, coefficient := range p.shiftCoefficients {
-		quadrature += coefficient * state.history[ringIndex(state.writeIndex-tap)]
-	}
-	state.writeIndex = ringIndex(state.writeIndex + 1)
-
-	wetLeft := delayed*state.oscillatorCos - quadrature*state.oscillatorSin
-	wetRight := delayed*state.oscillatorCos + quadrature*state.oscillatorSin
-	state.advanceOscillator()
-
-	intensity := float64(effect.Intensity)
-	if intensity < 0 {
-		intensity = 0
-	}
-	if intensity > 1 {
-		intensity = 1
-	}
-	if intensity == 0 || effect.Value == 0 {
-		return left, right
-	}
-	dry := 1 - intensity
-	return int(math.Round(float64(left)*dry + wetLeft*intensity)),
-		int(math.Round(float64(right)*dry + wetRight*intensity))
+	outLeft := mixShift(inLeft, inLeft*cos-quadLeft*sin, wet)
+	outRight := mixShift(inRight, inRight*cos+quadRight*sin, wet)
+	return state.finish(outLeft, outRight, left, right)
 }
 
-// ResetShift clears the frequency shifter history for one sequencer channel.
+// ApplyShiftMono is ApplyShift with the same sample on both channels.
+func (p *Processor) ApplyShiftMono(ch int, effect t.Effect, sample int) (int, int) {
+	if ch < 0 || ch >= len(p.shiftStates) {
+		return sample, sample
+	}
+
+	state := &p.shiftStates[ch]
+	cos, sin, wet := state.advance(p, effect)
+	inPhase, quadrature := state.left.process(float64(sample))
+
+	outLeft := mixShift(inPhase, inPhase*cos-quadrature*sin, wet)
+	outRight := mixShift(inPhase, inPhase*cos+quadrature*sin, wet)
+	return state.finish(outLeft, outRight, sample, sample)
+}
+
+// ResetShift clears the frequency shifter state for one sequencer channel.
 func (p *Processor) ResetShift(ch int) {
 	if ch < 0 || ch >= len(p.shiftStates) {
 		return
@@ -74,57 +87,69 @@ func (p *Processor) ResetShift(ch int) {
 	p.shiftStates[ch] = shiftState{}
 }
 
-func (state *shiftState) updateOscillator(sampleRate int, separation float64) {
-	if state.initialized && state.separation == separation {
-		return
-	}
-
-	// Each side moves by half of the declared total stereo separation.
-	delta := math.Pi * separation / float64(sampleRate)
-	state.deltaSin = math.Sin(delta)
-	state.deltaCos = math.Cos(delta)
-	state.separation = separation
+func (state *shiftState) advance(p *Processor, effect t.Effect) (cos, sin, wet float64) {
+	targetIntensity := min(max(float64(effect.Intensity), 0), 1)
 	if !state.initialized {
-		state.oscillatorCos = 1
+		state.separation = effect.Value
+		state.intensity = targetIntensity
 		state.initialized = true
+	} else {
+		state.separation += (effect.Value - state.separation) * p.shiftSmoothing
+		state.intensity += (targetIntensity - state.intensity) * p.shiftSmoothing
 	}
-}
 
-func (state *shiftState) advanceOscillator() {
-	nextCos := state.oscillatorCos*state.deltaCos - state.oscillatorSin*state.deltaSin
-	nextSin := state.oscillatorSin*state.deltaCos + state.oscillatorCos*state.deltaSin
-	state.oscillatorCos = nextCos
-	state.oscillatorSin = nextSin
-	state.samples++
+	sin, cos = math.Sincos(state.phase)
 
-	if state.samples%4096 == 0 {
-		norm := math.Hypot(state.oscillatorCos, state.oscillatorSin)
-		if norm != 0 {
-			state.oscillatorCos /= norm
-			state.oscillatorSin /= norm
+	state.phase += math.Pi * state.separation / float64(p.sampleRate)
+	if state.phase >= twoPi || state.phase < 0 {
+		state.phase = math.Mod(state.phase, twoPi)
+		if state.phase < 0 {
+			state.phase += twoPi
 		}
 	}
+	return cos, sin, state.intensity * shiftMaxWet
 }
 
-func makeShiftCoefficients() [shiftTaps]float64 {
-	var coefficients [shiftTaps]float64
-	for tap := range shiftTaps {
-		offset := tap - shiftCenter
-		if offset == 0 || offset%2 == 0 {
-			continue
-		}
+func (state *shiftState) finish(left, right float64, originalLeft, originalRight int) (int, int) {
+	if math.IsNaN(left+right) || math.IsInf(left+right, 0) {
+		*state = shiftState{}
+		return originalLeft, originalRight
+	}
+	return int(math.Round(left)), int(math.Round(right))
+}
 
-		window := 0.42 - 0.5*math.Cos(2*math.Pi*float64(tap)/float64(shiftTaps-1)) +
-			0.08*math.Cos(4*math.Pi*float64(tap)/float64(shiftTaps-1))
-		coefficients[tap] = 2 * window / (math.Pi * float64(offset))
+func mixShift(dry, shifted, wet float64) float64 {
+	return dry + (shifted-dry)*wet
+}
+
+func (filter *quadratureFilter) process(sample float64) (inPhase, quadrature float64) {
+	inPhase = filter.inPhase.process(&shiftInPhaseGains, sample)
+	quadrature = filter.quadratureDelay
+	filter.quadratureDelay = filter.quadrature.process(&shiftQuadratureGains, sample)
+	return inPhase, quadrature
+}
+
+func (chain *allpassChain) process(gains *[shiftAllpassSections]float64, sample float64) float64 {
+	for index := range chain {
+		section := &chain[index]
+		output := gains[index]*(sample+section.y2) - section.x2
+		section.x2, section.x1 = section.x1, sample
+		section.y2, section.y1 = section.y1, output
+		sample = output
+	}
+	return sample
+}
+
+func squaredGains(coefficients [shiftAllpassSections]float64) [shiftAllpassSections]float64 {
+	for index, coefficient := range coefficients {
+		coefficients[index] = coefficient * coefficient
 	}
 	return coefficients
 }
 
-func ringIndex(index int) int {
-	index %= shiftTaps
-	if index < 0 {
-		index += shiftTaps
+func shiftSmoothingCoefficient(sampleRate int) float64 {
+	if sampleRate <= 0 {
+		return 1
 	}
-	return index
+	return 1 - math.Exp(-1000/(shiftSmoothingTimeMs*float64(sampleRate)))
 }

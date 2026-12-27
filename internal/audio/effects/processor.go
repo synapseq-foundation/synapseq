@@ -16,7 +16,7 @@ type Processor struct {
 	waveTables         [][]int
 	modulationMaxDelta float64
 	panMaxDelta        float64
-	shiftCoefficients  [shiftTaps]float64
+	shiftSmoothing     float64
 	shiftStates        [t.NumberOfChannels]shiftState
 }
 
@@ -24,6 +24,6 @@ func NewProcessor(sampleRate int, waveTables [][]int) *Processor {
 	processor := &Processor{sampleRate: sampleRate, waveTables: waveTables}
 	processor.modulationMaxDelta = processor.effectSlewMaxDelta(modulationSlewTimeMs)
 	processor.panMaxDelta = 2 * processor.effectSlewMaxDelta(panSlewTimeMs)
-	processor.shiftCoefficients = makeShiftCoefficients()
+	processor.shiftSmoothing = shiftSmoothingCoefficient(sampleRate)
 	return processor
 }

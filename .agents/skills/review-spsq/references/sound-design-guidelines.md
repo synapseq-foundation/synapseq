@@ -77,10 +77,10 @@ Effects:
 - `pan` moves stereo position, with intensity controlling the dry/wet blend;
 - `modulation` varies amplitude;
 - `doppler` adds pitch motion to tone tracks and subtle stereo-preserving playback-speed motion to ambiance and music tracks; it is not available on noise.
-- `shift` gives any supported source opposing frequency offsets from a mono-derived wet signal.
+- `shift` gives any supported source opposing full-spectrum frequency offsets, each ear shifted separately.
 - `space` moves the track's mid signal on a path around the listener with HRTF cues (interaural time, level, and spectral shape) and keeps its side signal on its own ears.
 
-Multiple simultaneous pan movements can occupy the stereo field. Multiple modulation effects can make the mix breathe or pulse competitively. Doppler plus carrier/beat interpolation can create compound pitch motion. High shift intensity can add components to tones, reduce an existing stereo image, decorrelate noise, and color complex material; multiple shifted tracks can make the spectrum and stereo field less stable.
+Multiple simultaneous pan movements can occupy the stereo field. Multiple modulation effects can make the mix breathe or pulse competitively. Doppler plus carrier/beat interpolation can create compound pitch motion. High shift intensity can add components to tones, change harmonic ratios, decorrelate noise, and color complex material; multiple shifted tracks can make the spectrum and stereo field less stable.
 
 Spatial movement is most convincing on broadband material (noise, ambiance, music) and less so on pure low tones, whose HRTF cues are weak. Left/right motion is the strongest cue; front/back motion relies on brightness changes plus the distance swell, and height (`spiral`, or `z` in custom paths) is the weakest cue with a generic HRTF. Room reflections that grow with distance help sources sit outside the head. One or two moving layers over a stable, unmoved anchor usually reads more clearly than every track moving. Fast paths draw attention; slow paths recede. Binaural pairs and pan or shift motion keep their stereo identity under `space`; the shared part of the signal is what moves.
 

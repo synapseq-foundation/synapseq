@@ -319,13 +319,16 @@ func TestAudioRendererMix_AmbianceAppliesShiftDryWet(ts *testing.T) {
 	}
 
 	samples := renderer.mix(make([]int, t.BufferSize*audioChannels))
-	expectedLeft := clampPCM16((10000 * 16 * 3) >> audioBitShift)
-	expectedRight := clampPCM16((-5000 * 16 * 3) >> audioBitShift)
-	if samples[0] != expectedLeft || samples[1] != expectedRight {
-		ts.Fatalf("unexpected shifted ambiance onset: got [%d %d], want [%d %d]", samples[0], samples[1], expectedLeft, expectedRight)
-	}
-	if samples[200] == expectedLeft && samples[201] == expectedRight {
-		ts.Fatal("shift wet path did not reach the mixer after FIR warmup")
+
+	reference := efx.NewProcessor(44100, nil)
+	effect := renderer.channels[0].Track.Effect
+	for frame := range t.BufferSize {
+		left, right := reference.ApplyShift(0, effect, 20000, -10000)
+		expectedLeft := clampPCM16((left * 16 * 3) >> audioBitShift)
+		expectedRight := clampPCM16((right * 16 * 3) >> audioBitShift)
+		if samples[frame*2] != expectedLeft || samples[frame*2+1] != expectedRight {
+			ts.Fatalf("frame %d: got [%d %d], want [%d %d]", frame, samples[frame*2], samples[frame*2+1], expectedLeft, expectedRight)
+		}
 	}
 }
 

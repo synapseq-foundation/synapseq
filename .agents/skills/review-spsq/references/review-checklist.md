@@ -173,10 +173,10 @@ Check:
 - an isochronic custom waveform shapes both carrier and gate in `standard`/`short`, while `wide` uses it only for the carrier;
 - a non-sine waveform with `doppler` intentionally shapes tone pitch or external playback-speed movement;
 - waveform prefixes on ambiance/music affect pan, modulation, or Doppler playback-speed motion, not the external PCM itself; Doppler preserves source stereo, uses a cursor independent from other tracks, and resumes position when returning to fixed speed, while `shift` uses a fixed quadrature oscillator;
-- `shift` values are total Hz separation, intensity is dry/wet, and higher wet levels progressively replace the original stereo image with a mono-derived shifted pair;
+- `shift` values are total Hz separation, intensity scales the shifted share linearly from none at `0` to an equal dry/shifted mix at `100` (the strongest effect), adding copies translated by `+value/2` Hz left and `-value/2` Hz right, each ear shifted separately;
 - `pan` intensity is dry/wet: zero preserves the original stereo signal and full intensity applies the waveform-driven pan;
-- pure sine shift can resemble a pair at full wet, while non-sine harmonics, beat tracks, and noise produce more complex or subtle results;
-- binaural plus shift preserves the original binaural pair only in the dry portion and may create multiple wet spectral components;
+- pure sine shift keeps the dry carrier at every intensity and beats against its shifted copy inside each ear, while non-sine harmonics, beat tracks, and noise produce more complex or subtle results;
+- binaural plus shift keeps the original binaural pair in the dry portion at every intensity and may create multiple wet spectral components;
 - `shift` is not classified as a generated binaural beat, and claims of guaranteed entrainment or perceptual response are unsupported.
 
 Spatial movement:
