@@ -245,3 +245,27 @@ func TestHarmonicBoxEditor(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestPrismEditor(t *testing.T) {
+	for _, line := range []string{
+		"  tone 240 effect prism 8 intensity 50 amplitude 15",
+		"  noise pink effect prism 4 intensity 30 amplitude 20",
+		"  tone 240 binaural 8 effect prism 8 intensity 50 amplitude 15",
+	} {
+		if diagnostics := syntaxDiagnostics(line); len(diagnostics) != 0 {
+			t.Fatalf("valid prism rejected: %q: %v", line, diagnostics)
+		}
+	}
+	if len(syntaxDiagnostics("  tone 240 effect prism intensity 50 amplitude 15")) == 0 {
+		t.Fatal("prism without value accepted")
+	}
+	if semanticTokenType("prism") != semanticTokenParameter {
+		t.Fatal("prism not highlighted as an effect parameter")
+	}
+	if got := trackCompletions([]string{"tone", "240", "effect"}, symbols{}); !slices.Contains(got, "prism") || !slices.Contains(got, "doppler") {
+		t.Fatal(got)
+	}
+	if got := trackCompletions([]string{"noise", "pink", "effect"}, symbols{}); !slices.Contains(got, "prism") || slices.Contains(got, "doppler") {
+		t.Fatal(got)
+	}
+}

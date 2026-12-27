@@ -151,9 +151,9 @@ Modifiers are exclusive to isochronic declarations, including `.spsc`; unknown, 
 
 Effects:
 
-- tone: `pan`, `modulation`, `doppler`, `shift`;
-- noise: `pan`, `modulation`, `shift`;
-- ambiance/music: `pan`, `modulation`, `doppler`, `shift`.
+- tone: `pan`, `modulation`, `doppler`, `shift`, `prism`;
+- noise: `pan`, `modulation`, `shift`, `prism`;
+- ambiance/music: `pan`, `modulation`, `doppler`, `shift`, `prism`.
 
 Check:
 
@@ -174,6 +174,7 @@ Check:
 - a non-sine waveform with `doppler` intentionally shapes tone pitch or external playback-speed movement; `doppler` intensity is modulation depth (±20% at `100`), its value is the sweep rate in Hz, binaural/monaural/box beats stay exact under it, and `doppler 0` is inert;
 - waveform prefixes on ambiance/music affect pan, modulation, or Doppler playback-speed motion, not the external PCM itself; Doppler preserves source stereo, uses a cursor independent from other tracks, and resumes position when returning to fixed speed, while `shift` uses a fixed quadrature oscillator;
 - `shift` values are total Hz separation, intensity scales the shifted share linearly from none at `0` to an equal dry/shifted mix at `100` (the strongest effect), adding copies translated by `+value/2` Hz left and `-value/2` Hz right, each ear shifted separately;
+- `prism` values are the box beat `f` in Hz; intensity is dry/wet from the original at `0` to the copies alone at `100` (the strongest), with copies at `±3f/2` Hz left and `±f/2` Hz right; check that `f` suits the material, that low content above about `1.5f` Hz dominates, that `prism` is not stacked with `box` or `binaural` tones at conflicting beats, and flag intermediate intensity (roughly 20-90) when the box rates are the goal, because the original then beats against its copies at `3f/2` left and `f/2` right, dominant around `50`;
 - `pan` intensity is dry/wet: zero preserves the original stereo signal and full intensity applies the waveform-driven pan;
 - pure sine shift keeps the dry carrier at every intensity and beats against its shifted copy inside each ear, while non-sine harmonics, beat tracks, and noise produce more complex or subtle results;
 - binaural plus shift keeps the original binaural pair in the dry portion at every intensity and may create multiple wet spectral components;
@@ -181,7 +182,7 @@ Check:
 
 Spatial movement:
 
-- `space` moves the track's mid `(L+R)/2` with HRTF and keeps its side `(L-R)/2` on its own ears, so `binaural`, `pan`, and `shift` keep their stereo character. Do not warn that `space` removes a binaural beat. Note only that at the sides the far ear's carrier separation drops to about 8 dB, so a binaural `space` track that dwells at one side for long reads slightly more acoustic there;
+- `space` moves the track's mid `(L+R)/2` with HRTF and keeps its side `(L-R)/2` on its own ears, so `binaural`, `pan`, `shift`, and `prism` keep their stereo character. Do not warn that `space` removes a binaural beat. Note only that at the sides the far ear's carrier separation drops to about 8 dB, so a binaural `space` track that dwells at one side for long reads slightly more acoustic there;
 - high `speed` (roughly above `75`, faster than a cycle every ~4.6 seconds) over long periods can feel busy or fatiguing; slow values (up to about `40`, roughly 100 seconds per cycle or slower) suit sustained sessions;
 - several tracks on the same path and speed move together and can read as one object; review whether that is intended or whether paths, speeds, or start states should differ;
 - warn when full-scale bright material (for example `noise white` above about amplitude `70`) uses `space`, because filtering can raise peaks into clipping;

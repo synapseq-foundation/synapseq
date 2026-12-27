@@ -68,10 +68,10 @@ amplitude-value      = float | "left" float "right" float ;  (* each 0 through 1
 beat-spec            = "binaural" [ "left-right" | "right-left" ] | "monaural" | "box" | "isochronic" [ "standard" | "short" | "wide" ] ;
 beat-kind            = "binaural" | "monaural" | "box" | "isochronic" ;
 noise-kind           = "white" | "pink" | "brown" ;
-tone-effect          = "pan" | "modulation" | "doppler" | "shift" ;
-noise-effect         = "pan" | "modulation" | "shift" ;
-ambiance-effect      = "pan" | "modulation" | "doppler" | "shift" ;
-music-effect         = "pan" | "modulation" | "doppler" | "shift" ;
+tone-effect          = "pan" | "modulation" | "doppler" | "shift" | "prism" ;
+noise-effect         = "pan" | "modulation" | "shift" | "prism" ;
+ambiance-effect      = "pan" | "modulation" | "doppler" | "shift" | "prism" ;
+music-effect         = "pan" | "modulation" | "doppler" | "shift" | "prism" ;
 
 track-override-line  = indent2 "track" track-index override-kind override-value ;
 track-index          = integer ;
@@ -85,6 +85,7 @@ override-kind        = "tone"
                      | "modulation"
                      | "doppler"
                      | "shift"
+                     | "prism"
                      | "smooth"
                      | "amplitude"
                      | "left"
@@ -131,6 +132,14 @@ Limits: faster-than-normal PCM reading can alias content close to Nyquist (at 44
 Left and right are processed independently, so stereo sources keep their image; mono sources feed both ears from one signal. `intensity` sets the shifted share linearly from none to half: `0` is dry only, `50` is 75% dry and 25% shifted, `100` is an equal dry/shifted mix. Within each ear the dry and shifted copies beat at `VALUE/2` Hz, and the depth of that beating equals the intensity, so `100` is the strongest effect; a fully shifted signal without the dry copy would beat only between the ears and sound weaker. The dry path is the same phase-aligned all-pass signal as the shifted path, with no added latency, so mixing does not comb-filter. Value and intensity changes glide over about 8 ms and the oscillator phase is continuous across transitions. `shift` ignores the track waveform.
 
 Limits: unwanted-sideband suppression is about 45 dB or more above roughly `0.0005 * sample rate` (about 20 Hz at 44.1 kHz, 50 Hz at 96 kHz) and falls below it; components shifted below 0 Hz fold back around DC; content near Nyquist can alias. On complex material the interaural difference is not perceived uniformly, and `shift` does not guarantee entrainment.
+
+## Prism
+
+`effect prism VALUE intensity PERCENT` applies the Harmonic Box X pattern to the whole audio signal with the same single-sideband machinery as `shift`. Each ear is split into an upward and a downward copy of its complete spectrum, centred so the average pitch is unchanged: the left ear gets copies at `+3*VALUE/2` and `-3*VALUE/2` Hz, the right ear at `+VALUE/2` and `-VALUE/2` Hz, each at half level. A 240 Hz input with `prism 8` becomes 228 and 252 Hz left and 236 and 244 Hz right. As in `tone N box VALUE`, the pairs across the ears beat binaurally at `VALUE` (252-244 and 236-228), the left ear beats monaurally at `3*VALUE` and the right at `VALUE`, and the crossed pairs differ by `2*VALUE`.
+
+Left and right are processed independently, so stereo sources keep their image. `intensity` is a linear dry/wet mix from the original alone at `0` to the copies alone at `100`, the strongest setting, since the two copies in each ear already beat against each other at full depth. Only at `100` is the pattern pure: below it the original sits between its copies and adds beats at half their spacing, `3*VALUE/2` left and `VALUE/2` right, which dominate around `50` (`prism 8 intensity 50` pulses mainly at 12 Hz left and 4 Hz right). The copies never raise the peak level above the input, and average loudness drops by up to about 4 dB. The dry path is phase-aligned with the copies and adds no latency; value and intensity glide over about 8 ms and the oscillator phase is continuous across transitions. `prism` ignores the track waveform, supports tone, noise, ambiance and music, and overrides use `track N prism VALUE`; the Go builder uses `preset.Tone(240).Prism(8)`.
+
+Limits: content below about `1.5 * VALUE` Hz folds around DC; the analytic-signal limits of `shift` apply; on complex material the beats are not perceived uniformly, and `prism` does not guarantee entrainment.
 
 ## Isochronic wide
 

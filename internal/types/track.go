@@ -174,11 +174,11 @@ func effectSupportedByTrack(trackType TrackType, effectType EffectType) bool {
 
 	switch trackType {
 	case TrackPureTone, TrackBinauralBeat, TrackMonauralBeat, TrackIsochronicBeat, TrackHarmonicBox:
-		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectDoppler || effectType == EffectShift
+		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectDoppler || effectType == EffectShift || effectType == EffectPrism
 	case TrackWhiteNoise, TrackPinkNoise, TrackBrownNoise:
-		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectShift
+		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectShift || effectType == EffectPrism
 	case TrackAmbiance, TrackMusic:
-		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectDoppler || effectType == EffectShift
+		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectDoppler || effectType == EffectShift || effectType == EffectPrism
 	default:
 		return false
 	}

@@ -55,7 +55,8 @@ func (p *Processor) ApplyShift(ch int, effect t.Effect, left, right int) (int, i
 	}
 
 	state := &p.shiftStates[ch]
-	cos, sin, wet := state.advance(p, effect)
+	cos, sin, intensity := state.advance(p, effect)
+	wet := intensity * shiftMaxWet
 	inLeft, quadLeft := state.left.process(float64(left))
 	inRight, quadRight := state.right.process(float64(right))
 
@@ -71,7 +72,8 @@ func (p *Processor) ApplyShiftMono(ch int, effect t.Effect, sample int) (int, in
 	}
 
 	state := &p.shiftStates[ch]
-	cos, sin, wet := state.advance(p, effect)
+	cos, sin, intensity := state.advance(p, effect)
+	wet := intensity * shiftMaxWet
 	inPhase, quadrature := state.left.process(float64(sample))
 
 	outLeft := mixShift(inPhase, inPhase*cos-quadrature*sin, wet)
@@ -79,7 +81,7 @@ func (p *Processor) ApplyShiftMono(ch int, effect t.Effect, sample int) (int, in
 	return state.finish(outLeft, outRight, sample, sample)
 }
 
-// ResetShift clears the frequency shifter state for one sequencer channel.
+// ResetShift clears the shift and prism state for one sequencer channel.
 func (p *Processor) ResetShift(ch int) {
 	if ch < 0 || ch >= len(p.shiftStates) {
 		return
@@ -87,7 +89,7 @@ func (p *Processor) ResetShift(ch int) {
 	p.shiftStates[ch] = shiftState{}
 }
 
-func (state *shiftState) advance(p *Processor, effect t.Effect) (cos, sin, wet float64) {
+func (state *shiftState) advance(p *Processor, effect t.Effect) (cos, sin, intensity float64) {
 	targetIntensity := min(max(float64(effect.Intensity), 0), 1)
 	if !state.initialized {
 		state.separation = effect.Value
@@ -107,7 +109,7 @@ func (state *shiftState) advance(p *Processor, effect t.Effect) (cos, sin, wet f
 			state.phase += twoPi
 		}
 	}
-	return cos, sin, state.intensity * shiftMaxWet
+	return cos, sin, state.intensity
 }
 
 func (state *shiftState) finish(left, right float64, originalLeft, originalRight int) (int, int) {

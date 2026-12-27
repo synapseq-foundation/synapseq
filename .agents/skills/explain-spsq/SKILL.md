@@ -97,7 +97,7 @@ Use short illustrative fragments when they make a rule easier to understand. Do 
 
 ## Keep claims grounded
 
-- Describe binaural, monaural, box (Harmonic Box X), isochronic, noise, modulation, shift, spatial movement, and transitions as audio behavior. Distinguish `shift` on any source from a generated binaural beat.
+- Describe binaural, monaural, box (Harmonic Box X), isochronic, noise, modulation, shift, prism, spatial movement, and transitions as audio behavior. Distinguish `shift` and `prism` on any source from generated binaural and box beats.
 - Mention that binaural material is most meaningful with stereo headphones.
 - Treat focus, relaxation, meditation, sleep, and similar labels as creative intent or likely listening character.
 - Do not promise medical, therapeutic, cognitive, sleep, or brainwave outcomes.

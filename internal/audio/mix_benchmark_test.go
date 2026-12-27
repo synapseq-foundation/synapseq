@@ -50,6 +50,7 @@ func BenchmarkMixShift(b *testing.B) {
 		{name: "off"},
 		{name: "shift", effect: t.Effect{Type: t.EffectShift, Value: 10, Intensity: 0.5}},
 		{name: "doppler", effect: t.Effect{Type: t.EffectDoppler, Value: 8, Intensity: 0.5}},
+		{name: "prism", effect: t.Effect{Type: t.EffectPrism, Value: 8, Intensity: 0.5}},
 	}
 
 	for _, source := range sources {

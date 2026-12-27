@@ -148,7 +148,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 		}
 
 		if kind == t.KeywordEffect {
-			effectKind, err := ctx.Line.NextExpectOneOf(t.KeywordPan, t.KeywordModulation, t.KeywordDoppler, t.KeywordShift)
+			effectKind, err := ctx.Line.NextExpectOneOf(t.KeywordPan, t.KeywordModulation, t.KeywordDoppler, t.KeywordShift, t.KeywordPrism)
 			if err != nil {
 				return nil, err
 			}
@@ -168,6 +168,8 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 				decl.EffectType = t.EffectDoppler
 			case t.KeywordShift:
 				decl.EffectType = t.EffectShift
+			case t.KeywordPrism:
+				decl.EffectType = t.EffectPrism
 			}
 
 			if _, err := ctx.Line.NextExpectOneOf(t.KeywordIntensity); err != nil {
@@ -223,7 +225,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 		}
 
 		if kind == t.KeywordEffect {
-			effectKind, err := ctx.Line.NextExpectOneOf(t.KeywordPan, t.KeywordModulation, t.KeywordShift)
+			effectKind, err := ctx.Line.NextExpectOneOf(t.KeywordPan, t.KeywordModulation, t.KeywordShift, t.KeywordPrism)
 			if err != nil {
 				return nil, err
 			}
@@ -241,6 +243,8 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 				decl.EffectType = t.EffectModulation
 			case t.KeywordShift:
 				decl.EffectType = t.EffectShift
+			case t.KeywordPrism:
+				decl.EffectType = t.EffectPrism
 			}
 
 			if _, err := ctx.Line.NextExpectOneOf(t.KeywordIntensity); err != nil {
@@ -293,7 +297,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 		}
 
 		if kind == t.KeywordEffect {
-			effectKind, err := ctx.Line.NextExpectOneOf(t.KeywordPan, t.KeywordModulation, t.KeywordDoppler, t.KeywordShift)
+			effectKind, err := ctx.Line.NextExpectOneOf(t.KeywordPan, t.KeywordModulation, t.KeywordDoppler, t.KeywordShift, t.KeywordPrism)
 			if err != nil {
 				return nil, err
 			}
@@ -313,6 +317,8 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 				decl.EffectType = t.EffectDoppler
 			case t.KeywordShift:
 				decl.EffectType = t.EffectShift
+			case t.KeywordPrism:
+				decl.EffectType = t.EffectPrism
 			}
 
 			if _, err := ctx.Line.NextExpectOneOf(t.KeywordIntensity); err != nil {

@@ -46,6 +46,10 @@ func (r *AudioRenderer) applyEffectToMono(ch int, channel *t.Channel, signal *ch
 		left, right := r.effectProcessor.ApplyShiftMono(ch, signal.effect, sample)
 		return r.finishSample(ch, signal, left, right)
 	}
+	if signal.effect.Type == t.EffectPrism {
+		left, right := r.effectProcessor.ApplyPrismMono(ch, signal.effect, sample)
+		return r.finishSample(ch, signal, left, right)
+	}
 	left, right := r.effectProcessor.ApplyEffectToMono(channel, signal.effect, signal.waveform, sample)
 	return r.finishSample(ch, signal, left, right)
 }
@@ -53,6 +57,10 @@ func (r *AudioRenderer) applyEffectToMono(ch int, channel *t.Channel, signal *ch
 func (r *AudioRenderer) applyEffectToStereo(ch int, channel *t.Channel, signal *channelSignalState, left, right int) stereoSample {
 	if signal.effect.Type == t.EffectShift {
 		left, right = r.effectProcessor.ApplyShift(ch, signal.effect, left, right)
+		return r.finishSample(ch, signal, left, right)
+	}
+	if signal.effect.Type == t.EffectPrism {
+		left, right = r.effectProcessor.ApplyPrism(ch, signal.effect, left, right)
 		return r.finishSample(ch, signal, left, right)
 	}
 	left, right = r.effectProcessor.ApplyEffectToStereo(channel, signal.effect, signal.waveform, left, right)

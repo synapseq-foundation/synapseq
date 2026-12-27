@@ -18,6 +18,8 @@ const (
 	EffectDoppler
 	// Effect is a symmetric stereo frequency shift
 	EffectShift
+	// Effect is a centred Harmonic Box X style frequency split
+	EffectPrism
 )
 
 // String returns the string representation of the EffectType
@@ -33,6 +35,8 @@ func (et EffectType) String() string {
 		return KeywordDoppler
 	case EffectShift:
 		return KeywordShift
+	case EffectPrism:
+		return KeywordPrism
 	default:
 		return "unknown"
 	}
@@ -74,6 +78,8 @@ func EffectString(s string) EffectType {
 		return EffectDoppler
 	case KeywordShift:
 		return EffectShift
+	case KeywordPrism:
+		return EffectPrism
 	default:
 		return EffectOff
 	}

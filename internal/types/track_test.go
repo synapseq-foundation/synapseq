@@ -29,6 +29,22 @@ func TestShiftEffectValidation(t *testing.T) {
 	}
 }
 
+func TestPrismEffectValidation(t *testing.T) {
+	for _, trackType := range []TrackType{TrackPureTone, TrackHarmonicBox, TrackPinkNoise, TrackAmbiance, TrackMusic} {
+		track := Track{Type: trackType, Carrier: 300}
+		if trackType == TrackHarmonicBox {
+			track.Resonance = 8
+		}
+		track.Effect = Effect{Type: EffectPrism, Value: 8, Intensity: 0.5}
+		if err := track.Validate(); err != nil {
+			t.Fatalf("valid prism on %s: %v", trackType.String(), err)
+		}
+	}
+	if EffectPrism.String() != KeywordPrism || EffectString(KeywordPrism) != EffectPrism {
+		t.Fatal("prism effect string conversion is inconsistent")
+	}
+}
+
 func TestShiftEffectString(t *testing.T) {
 	if EffectShift.String() != KeywordShift || EffectString(KeywordShift) != EffectShift {
 		t.Fatal("shift effect string conversion is inconsistent")

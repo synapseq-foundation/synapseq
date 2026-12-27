@@ -32,6 +32,7 @@ func testTemplatePreset(ts *testing.T) *t.Preset {
 	templatePreset.Track[2] = t.Track{Type: t.TrackMonauralBeat, Carrier: 440, Resonance: 8, Amplitude: t.AmplitudePercentToRaw(15), Waveform: t.WaveformSquare}
 	templatePreset.Track[3] = t.Track{Type: t.TrackPinkNoise, NoiseSmooth: 20, Amplitude: t.AmplitudePercentToRaw(25)}
 	templatePreset.Track[4] = t.Track{Type: t.TrackMusic, SourceName: "meditation", Amplitude: t.AmplitudePercentToRaw(30), Waveform: t.WaveformSine, Effect: t.Effect{Type: t.EffectShift, Value: 10, Intensity: t.IntensityPercentToRaw(25)}}
+	templatePreset.Track[8] = t.Track{Type: t.TrackPinkNoise, NoiseSmooth: 10, Amplitude: t.AmplitudePercentToRaw(20), Effect: t.Effect{Type: t.EffectPrism, Value: 6, Intensity: t.IntensityPercentToRaw(50)}}
 	templatePreset.Track[6] = t.Track{Type: t.TrackHarmonicBox, Carrier: 300, Resonance: 10, Amplitude: t.AmplitudePercentToRaw(15), Waveform: t.WaveformSine}
 	return templatePreset
 }
@@ -128,6 +129,11 @@ func TestApplyTrackOverride_Success(ts *testing.T) {
 				tst.Errorf("expected shift separation 12, got %v", p.Track[4].Effect.Value)
 			}
 		}},
+		{name: "override prism", line: "  track 9 prism -2", checkFunc: func(tst *testing.T, p *t.Preset) {
+			if p.Track[8].Effect.Value != 4 {
+				tst.Errorf("expected prism beat 4, got %v", p.Track[8].Effect.Value)
+			}
+		}},
 	}
 
 	for _, tt := range tests {
@@ -161,6 +167,7 @@ func TestApplyTrackOverride_Errors(ts *testing.T) {
 		{"box beat out of range", "  track 7 box 150"},
 		{"modulation on pan effect", "  track 2 modulation 3"},
 		{"shift on pan effect", "  track 2 shift 3"},
+		{"prism on shift effect", "  track 5 prism 3"},
 		{"invalid amplitude", "  track 1 amplitude 150"},
 		{"invalid intensity", "  track 2 intensity 150"},
 		{"invalid smooth", "  track 4 smooth 150"},
