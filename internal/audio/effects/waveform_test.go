@@ -72,7 +72,7 @@ func TestCustomWaveformDrivesSamplingAndEffects(ts *testing.T) {
 	channel.WaveformStart = int(id)
 	channel.WaveformEnd = int(id)
 	channel.Effect = t.EffectState{Increment: highPhase}
-	if got := processor.ApplyDoppler(channel, t.Effect{Type: t.EffectDoppler, Intensity: 1}, 100); got != 105 {
-		ts.Fatalf("unexpected custom waveform doppler increment: got %d, want 105", got)
+	if got := processor.ApplyDoppler(channel, t.Effect{Type: t.EffectDoppler, Value: 8, Intensity: 1}, 100); got != 120 {
+		ts.Fatalf("unexpected custom waveform doppler increment: got %d, want 120", got)
 	}
 }
