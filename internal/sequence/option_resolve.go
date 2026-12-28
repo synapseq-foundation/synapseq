@@ -28,11 +28,19 @@ func resolveParsedOptions(baseRef string, parsedOptions *t.ParseOptions) error {
 	}
 
 	for name, path := range parsedOptions.Music {
-		resolved, err := resolveMusicOptionFile(baseRef, path)
+		resolved, err := resolveMP3FirstOptionFile(baseRef, path, "music")
 		if err != nil {
 			return err
 		}
 		parsedOptions.Music[name] = resolved
+	}
+
+	for name, path := range parsedOptions.Clip {
+		resolved, err := resolveMP3FirstOptionFile(baseRef, path, "clip")
+		if err != nil {
+			return err
+		}
+		parsedOptions.Clip[name] = resolved
 	}
 
 	for i := range parsedOptions.Extends {
@@ -74,12 +82,13 @@ func resolveAmbianceOptionFile(baseRef, content string) (string, error) {
 	return "", fmt.Errorf("ambiance file not found; tried %q and %q", wavPath, mp3Path)
 }
 
-func resolveMusicOptionFile(baseRef, content string) (string, error) {
+// resolveMP3FirstOptionFile resolves a music or clip path, preferring .mp3 over .wav.
+func resolveMP3FirstOptionFile(baseRef, content, optionName string) (string, error) {
 	if r.IsRemoteFile(content) {
 		return content, nil
 	}
 
-	basePath, err := resolveOptionFileBase(baseRef, content, "music")
+	basePath, err := resolveOptionFileBase(baseRef, content, optionName)
 	if err != nil {
 		return "", err
 	}
@@ -99,7 +108,7 @@ func resolveMusicOptionFile(baseRef, content string) (string, error) {
 		return wavPath, nil
 	}
 
-	return "", fmt.Errorf("music file not found; tried %q and %q", mp3Path, wavPath)
+	return "", fmt.Errorf("%s file not found; tried %q and %q", optionName, mp3Path, wavPath)
 }
 
 func resolveOptionFile(baseRef, content, ext, optionName string) (string, error) {

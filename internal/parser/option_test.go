@@ -41,31 +41,31 @@ func TestParseOption(ts *testing.T) {
 	}{
 		{
 			fmt.Sprintf("%svolume 50", t.KeywordOption),
-			&t.ParseOptions{Values: map[string]string{t.KeywordOptionVolume: "50"}, Ambiance: map[string]string{}, Music: map[string]string{}, Extends: []string{}, Waveforms: []t.WaveformDefinition{}},
+			&t.ParseOptions{Values: map[string]string{t.KeywordOptionVolume: "50"}, Ambiance: map[string]string{}, Music: map[string]string{}, Clip: map[string]string{}, Extends: []string{}, Waveforms: []t.WaveformDefinition{}},
 		},
 		{
 			fmt.Sprintf("%ssamplerate 48000", t.KeywordOption),
-			&t.ParseOptions{Values: map[string]string{t.KeywordOptionSampleRate: "48000"}, Ambiance: map[string]string{}, Music: map[string]string{}, Extends: []string{}, Waveforms: []t.WaveformDefinition{}},
+			&t.ParseOptions{Values: map[string]string{t.KeywordOptionSampleRate: "48000"}, Ambiance: map[string]string{}, Music: map[string]string{}, Clip: map[string]string{}, Extends: []string{}, Waveforms: []t.WaveformDefinition{}},
 		},
 		{
 			fmt.Sprintf("%s%s rain testdata/noise", t.KeywordOption, t.KeywordOptionAmbiance),
-			&t.ParseOptions{Values: map[string]string{}, Ambiance: map[string]string{"rain": "testdata/noise"}, Music: map[string]string{}, Extends: []string{}, Waveforms: []t.WaveformDefinition{}},
+			&t.ParseOptions{Values: map[string]string{}, Ambiance: map[string]string{"rain": "testdata/noise"}, Music: map[string]string{}, Clip: map[string]string{}, Extends: []string{}, Waveforms: []t.WaveformDefinition{}},
 		},
 		{
 			fmt.Sprintf("%s%s meditation audio/meditation", t.KeywordOption, t.KeywordOptionMusic),
-			&t.ParseOptions{Values: map[string]string{}, Ambiance: map[string]string{}, Music: map[string]string{"meditation": "audio/meditation"}, Extends: []string{}, Waveforms: []t.WaveformDefinition{}},
+			&t.ParseOptions{Values: map[string]string{}, Ambiance: map[string]string{}, Music: map[string]string{"meditation": "audio/meditation"}, Clip: map[string]string{}, Extends: []string{}, Waveforms: []t.WaveformDefinition{}},
 		},
 		{
 			fmt.Sprintf("%s%s shared/base", t.KeywordOption, t.KeywordOptionExtends),
-			&t.ParseOptions{Values: map[string]string{}, Ambiance: map[string]string{}, Music: map[string]string{}, Extends: []string{"shared/base"}, Waveforms: []t.WaveformDefinition{}},
+			&t.ParseOptions{Values: map[string]string{}, Ambiance: map[string]string{}, Music: map[string]string{}, Clip: map[string]string{}, Extends: []string{"shared/base"}, Waveforms: []t.WaveformDefinition{}},
 		},
 		{
 			"@waveform softpulse 0 20 50 100",
 			&t.ParseOptions{
 				Values:   map[string]string{},
 				Ambiance: map[string]string{},
-				Music:    map[string]string{},
-				Extends:  []string{},
+				Music:    map[string]string{}, Clip: map[string]string{},
+				Extends: []string{},
 				Waveforms: []t.WaveformDefinition{{
 					Name: "softpulse",
 					Points: []float64{
@@ -80,9 +80,9 @@ func TestParseOption(ts *testing.T) {
 		{
 			"@transition soft-land 0 20 50 100",
 			&t.ParseOptions{
-				Values:    map[string]string{},
-				Ambiance:  map[string]string{},
-				Music:     map[string]string{},
+				Values:   map[string]string{},
+				Ambiance: map[string]string{},
+				Music:    map[string]string{}, Clip: map[string]string{},
 				Extends:   []string{},
 				Waveforms: []t.WaveformDefinition{},
 				Transitions: []t.TransitionDefinition{{

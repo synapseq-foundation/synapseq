@@ -31,7 +31,7 @@ Use this skill when the main action is review, evaluate, analyze critically, aud
 
 ## Keep every source read-only
 
-Never create, edit, format, rename, move, delete, overwrite, or change permissions on an `.spsq`, `.spsc`, ambiance, music, or other project artifact that existed before the review. Suggestions and short corrected fragments belong only in the report. The only writable exception is an isolated temporary render created after the task begins for explicitly requested deep audio analysis; remove only that temporary artifact.
+Never create, edit, format, rename, move, delete, overwrite, or change permissions on an `.spsq`, `.spsc`, ambiance, music, clip, or other project artifact that existed before the review. Suggestions and short corrected fragments belong only in the report. The only writable exception is an isolated temporary render created after the task begins for explicitly requested deep audio analysis; remove only that temporary artifact.
 
 If the user asks to apply corrections:
 
@@ -56,7 +56,7 @@ Suggest `<source-stem>-v2.spsq` by default. If the source already ends in `-vN`,
 For every target:
 
 1. read the complete file with line numbers;
-2. locate each `@extends`, `@ambiance`, `@music`, and `speak` track;
+2. locate each `@extends`, `@ambiance`, `@music`, `@clip`, and `speak` track;
 3. read accessible local `.spsc` dependencies completely;
 4. verify local resource resolution and note inaccessible remote resources;
 5. do not characterize uninspected audio from a filename alone.

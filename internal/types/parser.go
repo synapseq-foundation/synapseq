@@ -27,6 +27,8 @@ const (
 	KeywordOptionAmbiance = "ambiance"
 	// Represents a music option
 	KeywordOptionMusic = "music"
+	// Represents a clip option
+	KeywordOptionClip = "clip"
 	// Represents an extends option
 	KeywordOptionExtends = "extends"
 	// Represents a custom waveform option
@@ -90,6 +92,14 @@ const (
 	KeywordSpeak = "speak"
 	// KeywordVoice selects the voice of a speak track
 	KeywordVoice = "voice"
+	// KeywordClip is the keyword for short scheduled audio clips
+	KeywordClip = "clip"
+	// KeywordDelay sets the seconds before a clip first plays
+	KeywordDelay = "delay"
+	// KeywordRepeat sets how many extra times a clip plays
+	KeywordRepeat = "repeat"
+	// KeywordEvery sets the seconds of silence between clip plays
+	KeywordEvery = "every"
 	// Represents a modulation effect
 	KeywordModulation = "modulation"
 	// Represents an intensity parameter
@@ -139,6 +149,7 @@ type ParseOptions struct {
 	Values      map[string]string
 	Ambiance    map[string]string
 	Music       map[string]string
+	Clip        map[string]string
 	Extends     []string
 	Waveforms   []WaveformDefinition
 	Transitions []TransitionDefinition
@@ -151,6 +162,7 @@ func NewParseOptions() *ParseOptions {
 		Values:    make(map[string]string),
 		Ambiance:  make(map[string]string),
 		Music:     make(map[string]string),
+		Clip:      make(map[string]string),
 		Extends:   []string{},
 		Waveforms: []WaveformDefinition{},
 	}
@@ -171,6 +183,9 @@ func (po *ParseOptions) Merge(other *ParseOptions) {
 	if po.Music == nil {
 		po.Music = make(map[string]string)
 	}
+	if po.Clip == nil {
+		po.Clip = make(map[string]string)
+	}
 	if po.Extends == nil {
 		po.Extends = []string{}
 	}
@@ -187,6 +202,7 @@ func (po *ParseOptions) Merge(other *ParseOptions) {
 	maps.Copy(po.Values, other.Values)
 	maps.Copy(po.Ambiance, other.Ambiance)
 	maps.Copy(po.Music, other.Music)
+	maps.Copy(po.Clip, other.Clip)
 	po.Extends = append(po.Extends, other.Extends...)
 	po.Waveforms = append(po.Waveforms, other.Waveforms...)
 	po.Transitions = append(po.Transitions, other.Transitions...)
@@ -200,6 +216,7 @@ func (po *ParseOptions) Build() (*SequenceOptions, error) {
 		Volume:     100,
 		Ambiance:   make(map[string]string),
 		Music:      make(map[string]string),
+		Clip:       make(map[string]string),
 		Extends:    []string{},
 	}
 
@@ -225,6 +242,7 @@ func (po *ParseOptions) Build() (*SequenceOptions, error) {
 
 	maps.Copy(options.Ambiance, po.Ambiance)
 	maps.Copy(options.Music, po.Music)
+	maps.Copy(options.Clip, po.Clip)
 	options.Extends = append(options.Extends, po.Extends...)
 
 	if err := options.Validate(); err != nil {

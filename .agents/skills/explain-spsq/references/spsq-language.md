@@ -46,6 +46,7 @@ Supported top-level forms include:
 @volume 80
 @ambiance rain audio/rain
 @music bed audio/meditation
+@clip bell sounds/bell
 @waveform softpulse 0 0 20 60 100 60 20 0
 @transition soft-land 0 2 12 42 78 96 100
 @space drift -100 0 0 100 100 0 0 -100
@@ -54,10 +55,11 @@ Supported top-level forms include:
 
 - Sample rate defaults to `44100` and must be a positive integer.
 - Volume defaults to `100` and accepts `0` through `100`.
-- One-argument `@ambiance` and `@music` forms use the resource name as the path.
+- One-argument `@ambiance`, `@music`, and `@clip` forms use the resource name as the path.
 - Local resource paths are relative, use `/`, omit extensions, and cannot contain `..`.
 - Local ambiance tries `.wav` before `.mp3` and loops.
 - Local music tries `.mp3` before `.wav` and does not loop automatically.
+- Local clips resolve like music (`.mp3` before `.wav`) and are read up to 10 MB.
 - Local `@extends` resolves to an `.spsc` file.
 - Remote resources must resolve as WAV or MP3 by extension or MIME type.
 - `@waveform` defines one reusable cycle with 2 through 16384 decimal points from `0` through `100`. Names are case-sensitive, unique across extensions, and cannot conflict case-insensitively with a built-in waveform.
@@ -170,6 +172,17 @@ Modifiers are exclusive to isochronic declarations, including `.spsc`; unknown, 
 ```
 
 These tracks play declared external resources. Ambiance loops; music is finite. Explain their configured role without inferring the recording's contents beyond supplied names or comments.
+
+### Clip (short scheduled audio)
+
+```spsq
+  clip bell amplitude 30
+  clip bell delay 1 repeat 2 every 10 amplitude 30
+```
+
+`clip NAME [delay S] [repeat N] [every S]` plays a short `@clip` file within its period: it waits `delay` seconds after the period starts, plays the file to its end, then plays `repeat` more times, each after `every` seconds of silence following the previous play. `clip bell delay 1 repeat 2 every 10` therefore sounds three times: at 1 s, and twice more, each 10 s after the previous play ends. The keywords are optional and ordered; `delay` and `every` range `0` to `3600` seconds, `repeat` `0` to `1000` (default `0`, one play), and `every` needs `repeat` of at least `1`. Without them the clip plays once right at the period start. Effects, `space`, amplitude, and overrides follow `music`.
+
+A clip is period-bound like `speak`: it never fades in or out through a transition, starts at full level on its period start, and is cut at the period end, so later plays that do not fit are skipped. Every timeline entry restarts the schedule, even for a repeated preset; this is the key reading difference from `music`, which continues and crossfades.
 
 ### Speak (text-to-speech)
 

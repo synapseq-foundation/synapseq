@@ -22,8 +22,8 @@ func AdjustPeriods(last, next *t.Period) error {
 		tr1 := &last.TrackEnd[ch]
 		tr2 := &next.TrackStart[ch]
 
-		if speechBoundary(*tr1, *tr2) {
-			adjustSpeechBoundary(last, next, ch)
+		if periodBoundBoundary(*tr1, *tr2) {
+			adjustPeriodBoundBoundary(last, next, ch)
 			continue
 		}
 
@@ -41,6 +41,7 @@ func AdjustPeriods(last, next *t.Period) error {
 			tr0.Effect.Intensity = tr2.Effect.Intensity
 			tr0.SourceName = tr2.SourceName
 			tr0.Speech = tr2.Speech
+			tr0.Clip = tr2.Clip
 		}
 
 		if tr2.Type == t.TrackSilence {
@@ -53,6 +54,7 @@ func AdjustPeriods(last, next *t.Period) error {
 			tr2.Effect.Type = tr1.Effect.Type
 			tr2.SourceName = tr1.SourceName
 			tr2.Speech = tr1.Speech
+			tr2.Clip = tr1.Clip
 			tr2.Waveform = tr1.Waveform
 			tr2.Space = tr1.Space
 		}
@@ -84,22 +86,34 @@ func AdjustPeriods(last, next *t.Period) error {
 		tr1.Space = tr2.Space
 		tr1.SourceName = tr2.SourceName
 		tr1.Speech = tr2.Speech
+		tr1.Clip = tr2.Clip
 	}
 	return nil
 }
 
-// speechBoundary reports whether a speak track starts or stops at the boundary.
-func speechBoundary(last, next t.Track) bool {
+// isPeriodBoundTrack reports whether a track plays only inside its own period,
+// never through a transition (speak and clip).
+func isPeriodBoundTrack(track t.Track) bool {
+	return track.Type == t.TrackSpeak || track.Type == t.TrackClip
+}
+
+// periodBoundBoundary reports whether a period-bound track starts or stops at
+// the boundary. Speech with the same text continues across entries; a clip
+// restarts its schedule on every entry, so any clip side is a boundary.
+func periodBoundBoundary(last, next t.Track) bool {
+	if last.Type == t.TrackClip || next.Type == t.TrackClip {
+		return true
+	}
 	if last.Type != t.TrackSpeak && next.Type != t.TrackSpeak {
 		return false
 	}
 	return last.Type != next.Type || last.SourceName != next.SourceName
 }
 
-// adjustSpeechBoundary keeps speech out of transitions: it starts at full level
-// on its period start and stops at the period end, while neighbouring tracks
-// crossfade on their own side of the boundary.
-func adjustSpeechBoundary(last, next *t.Period, ch int) {
+// adjustPeriodBoundBoundary keeps speech and clips out of transitions: they
+// start at full level on their period start and stop at the period end, while
+// neighbouring tracks crossfade on their own side of the boundary.
+func adjustPeriodBoundBoundary(last, next *t.Period, ch int) {
 	tr0 := &last.TrackStart[ch]
 	tr1 := &last.TrackEnd[ch]
 	tr2 := &next.TrackStart[ch]
@@ -107,11 +121,11 @@ func adjustSpeechBoundary(last, next *t.Period, ch int) {
 	last.CrossfadeOut[ch] = t.TrackCrossfade{}
 	next.CrossfadeIn[ch] = t.TrackCrossfade{}
 
-	if tr1.Type != t.TrackSpeak && isActiveTrack(*tr1) {
+	if !isPeriodBoundTrack(*tr1) && isActiveTrack(*tr1) {
 		last.CrossfadeOut[ch] = t.TrackCrossfade{Active: true, Track: *tr1}
 		*tr1 = *lastCrossfadeSteadyTrack(tr0, tr1)
 	}
-	if tr2.Type != t.TrackSpeak && isActiveTrack(*tr2) {
+	if !isPeriodBoundTrack(*tr2) && isActiveTrack(*tr2) {
 		next.CrossfadeIn[ch] = t.TrackCrossfade{Active: true, Track: *tr2}
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	amb "github.com/synapseq-foundation/synapseq/v4/internal/audio/ambiance"
+	"github.com/synapseq-foundation/synapseq/v4/internal/audio/clip"
 	efx "github.com/synapseq-foundation/synapseq/v4/internal/audio/effects"
 	mus "github.com/synapseq-foundation/synapseq/v4/internal/audio/music"
 	"github.com/synapseq-foundation/synapseq/v4/internal/audio/space"
@@ -46,6 +47,7 @@ type AudioRenderer struct {
 	ambianceState   *amb.Runtime
 	musicState      *mus.Runtime
 	speakState      *speak.Runtime
+	clipState       *clip.Runtime
 
 	// Real-time playback state shown by the progress bar; set from other goroutines.
 	progressMu sync.Mutex
@@ -63,6 +65,7 @@ type AudioRendererOptions struct {
 	Volume       int
 	Ambiance     map[string]string
 	Music        map[string]string
+	Clip         map[string]string
 	StatusOutput io.Writer
 	Colors       bool
 	Progress     bool
@@ -121,6 +124,12 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 		ambianceState.Close()
 		return nil, err
 	}
+	clipState, err := clip.NewRuntime(p, ar.Clip, ar.SampleRate)
+	if err != nil {
+		ambianceState.Close()
+		musicState.Close()
+		return nil, err
+	}
 	synthesize := ar.Synthesize
 	if synthesize == nil {
 		synthesize = speak.Native
@@ -129,6 +138,7 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 	if err != nil {
 		ambianceState.Close()
 		musicState.Close()
+		clipState.Close()
 		return nil, err
 	}
 
@@ -141,6 +151,7 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 		ambianceState:        ambianceState,
 		musicState:           musicState,
 		speakState:           speakState,
+		clipState:            clipState,
 		AudioRendererOptions: ar,
 	}
 	renderer.effectProcessor = efx.NewProcessor(renderer.SampleRate, renderer.waveTables)
@@ -155,12 +166,16 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 		if renderer.speakState != nil {
 			renderer.speakState.UpdateChannelIndex(ch, periodIdx, trackType)
 		}
+		if renderer.clipState != nil {
+			renderer.clipState.UpdateChannelIndex(ch, periodIdx, trackType)
+		}
 	})
 	renderer.syncEngine.ResetEffect = func(ch int) {
 		renderer.effectProcessor.ResetShift(ch)
 		renderer.ambianceState.ResetDoppler(ch)
 		renderer.musicState.ResetDoppler(ch)
 		renderer.speakState.ResetDoppler(ch)
+		renderer.clipState.ResetDoppler(ch)
 	}
 	renderer.syncEngine.ResetSpace = renderer.spaceProcessor.Reset
 
@@ -213,6 +228,7 @@ func (r *AudioRenderer) Render(consume func(samples []int) error) error {
 		}
 		r.musicState.Close()
 		r.speakState.Close()
+		r.clipState.Close()
 	}()
 
 	runtime := newRenderRuntime(r, consume)

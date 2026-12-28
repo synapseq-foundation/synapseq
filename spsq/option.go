@@ -30,7 +30,14 @@ func (b *Builder) Ambiance(name, path string) *Builder {
 
 // Music registers a music source for the sequence.
 func (b *Builder) Music(name, path string) *Builder {
-	b.music = append(b.music, musicOption{name: name, path: path})
+	b.music = append(b.music, sourceOption{name: name, path: path})
+	return b
+}
+
+// Clip registers a clip source for the sequence. Clip files are limited to
+// 10 MB; a path without extension resolves to .mp3 first, then .wav.
+func (b *Builder) Clip(name, path string) *Builder {
+	b.clips = append(b.clips, sourceOption{name: name, path: path})
 	return b
 }
 

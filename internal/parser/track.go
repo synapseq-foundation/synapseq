@@ -25,6 +25,7 @@ type ParsedTrackDeclaration struct {
 	WaveformSpan           diag.Span
 	SourceName             string
 	Speech                 t.Speech
+	Clip                   t.ClipSchedule
 	EffectType             t.EffectType
 	EffectValue            float64
 	EffectIntensityPercent float64
@@ -69,7 +70,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 		waveform = t.WaveformName(wfTok)
 		waveformSpan = wfSpan
 
-		if _, err := ctx.Line.NextExpectOneOf(t.KeywordTone, t.KeywordAmbiance, t.KeywordMusic, t.KeywordSpeak); err != nil {
+		if _, err := ctx.Line.NextExpectOneOf(t.KeywordTone, t.KeywordAmbiance, t.KeywordMusic, t.KeywordClip, t.KeywordSpeak); err != nil {
 			return nil, err
 		}
 
@@ -78,7 +79,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 
 	first, ok := ctx.Line.NextToken()
 	if !ok {
-		return nil, diag.UnexpectedEOF(ctx.Line.EOFSpan(), t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordSpeak)
+		return nil, diag.UnexpectedEOF(ctx.Line.EOFSpan(), t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordClip, t.KeywordSpeak)
 	}
 
 	decl := &ParsedTrackDeclaration{
@@ -271,12 +272,15 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 				return nil, err
 			}
 		}
-	case t.KeywordAmbiance, t.KeywordMusic:
+	case t.KeywordAmbiance, t.KeywordMusic, t.KeywordClip:
 		trackKeyword := first
-		if first == t.KeywordAmbiance {
+		switch first {
+		case t.KeywordAmbiance:
 			decl.Type = t.TrackAmbiance
-		} else {
+		case t.KeywordMusic:
 			decl.Type = t.TrackMusic
+		default:
+			decl.Type = t.TrackClip
 		}
 
 		name, ok := ctx.Line.NextToken()
@@ -294,8 +298,22 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 			return nil, diag.Validation(trackKeyword + " name cannot be empty").WithSpan(span)
 		}
 
+		var scheduleSpan diag.Span
+		if decl.Type == t.TrackClip {
+			span, err := ctx.parseClipSchedule(decl)
+			if err != nil {
+				return nil, err
+			}
+			scheduleSpan = span
+		}
+
 		if err := ctx.parseSourceTrackTail(decl); err != nil {
 			return nil, err
+		}
+
+		// Validate after the tail so out-of-order keywords report the order first.
+		if err := decl.Clip.Validate(); err != nil {
+			return nil, diag.Validation(err.Error()).WithSpan(scheduleSpan).WithCause(err)
 		}
 
 		decl.SourceName = name
@@ -310,7 +328,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 		decl.SourceName = decl.Speech.Key()
 	default:
 		span, _ := ctx.Line.LastTokenSpan()
-		return nil, diag.UnexpectedToken(span, first, t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordSpeak, t.KeywordTrack)
+		return nil, diag.UnexpectedToken(span, first, t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordClip, t.KeywordSpeak, t.KeywordTrack)
 	}
 
 	if token, ok := ctx.Line.Peek(); ok && token == t.KeywordLeft {
@@ -442,4 +460,33 @@ func (ctx *TextParser) parseSpeech(decl *ParsedTrackDeclaration) error {
 		return diag.Validation(err.Error()).WithSpan(span).WithCause(err)
 	}
 	return nil
+}
+
+// parseClipSchedule parses: [delay S] [repeat N] [every S]. It returns the
+// span of the schedule's last token for validation errors.
+func (ctx *TextParser) parseClipSchedule(decl *ParsedTrackDeclaration) (diag.Span, error) {
+	var err error
+	span, _ := ctx.Line.LastTokenSpan()
+	if tok, ok := ctx.Line.Peek(); ok && tok == t.KeywordDelay {
+		ctx.Line.NextToken()
+		if decl.Clip.Delay, err = ctx.Line.NextFloat64Strict(); err != nil {
+			return span, err
+		}
+		span, _ = ctx.Line.LastTokenSpan()
+	}
+	if tok, ok := ctx.Line.Peek(); ok && tok == t.KeywordRepeat {
+		ctx.Line.NextToken()
+		if decl.Clip.Repeat, err = ctx.Line.NextIntStrict(); err != nil {
+			return span, err
+		}
+		span, _ = ctx.Line.LastTokenSpan()
+	}
+	if tok, ok := ctx.Line.Peek(); ok && tok == t.KeywordEvery {
+		ctx.Line.NextToken()
+		if decl.Clip.Every, err = ctx.Line.NextFloat64Strict(); err != nil {
+			return span, err
+		}
+		span, _ = ctx.Line.LastTokenSpan()
+	}
+	return span, nil
 }

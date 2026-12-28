@@ -18,7 +18,8 @@ type Builder struct {
 	ctx         *synapseq.AppContext
 	timeline    []timelineEntry
 	ambiance    []ambianceOption
-	music       []musicOption
+	music       []sourceOption
+	clips       []sourceOption
 	waveforms   []waveformOption
 	transitions []transitionOption
 	spaces      []spaceOption
@@ -33,8 +34,8 @@ type ambianceOption struct {
 	path string
 }
 
-// musicOption holds the name and path of a music source.
-type musicOption struct {
+// sourceOption holds the name and path of a music or clip source.
+type sourceOption struct {
 	name string
 	path string
 }
@@ -80,7 +81,8 @@ func New(ctx *synapseq.AppContext) (*Builder, error) {
 		ctx:         ctx,
 		timeline:    make([]timelineEntry, 0),
 		ambiance:    make([]ambianceOption, 0),
-		music:       make([]musicOption, 0),
+		music:       make([]sourceOption, 0),
+		clips:       make([]sourceOption, 0),
 		waveforms:   make([]waveformOption, 0),
 		transitions: make([]transitionOption, 0),
 		spaces:      make([]spaceOption, 0),
@@ -135,13 +137,8 @@ func (b *Builder) content() string {
 	for _, ambiance := range b.ambiance {
 		fmt.Fprintf(&content, "%s%s %s %s\n", opt, t.KeywordOptionAmbiance, ambiance.name, ambiance.path)
 	}
-	for _, music := range b.music {
-		if music.name == music.path {
-			fmt.Fprintf(&content, "%s%s %s\n", opt, t.KeywordOptionMusic, music.name)
-			continue
-		}
-		fmt.Fprintf(&content, "%s%s %s %s\n", opt, t.KeywordOptionMusic, music.name, music.path)
-	}
+	writeSourceOptions(&content, opt+t.KeywordOptionMusic, b.music)
+	writeSourceOptions(&content, opt+t.KeywordOptionClip, b.clips)
 
 	fmt.Fprintf(&content, "\n%s Presets\n", cmm)
 	for _, preset := range b.presets {
@@ -157,4 +154,15 @@ func (b *Builder) content() string {
 	}
 
 	return content.String()
+}
+
+// writeSourceOptions writes "@kind name [path]" lines, omitting a path equal to the name.
+func writeSourceOptions(content *strings.Builder, option string, sources []sourceOption) {
+	for _, source := range sources {
+		if source.name == source.path {
+			fmt.Fprintf(content, "%s %s\n", option, source.name)
+			continue
+		}
+		fmt.Fprintf(content, "%s %s %s\n", option, source.name, source.path)
+	}
 }

@@ -18,6 +18,7 @@ type symbols struct {
 	presets     []string
 	ambiance    []string
 	music       []string
+	clips       []string
 	waveforms   []string
 	transitions []string
 	spaces      []string
@@ -46,6 +47,7 @@ func completionValues(prefix string, index symbols) []string {
 			t.KeywordOption + t.KeywordOptionVolume,
 			t.KeywordOption + t.KeywordOptionAmbiance,
 			t.KeywordOption + t.KeywordOptionMusic,
+			t.KeywordOption + t.KeywordOptionClip,
 			t.KeywordOption + t.KeywordOptionWaveform,
 			t.KeywordOption + t.KeywordOptionTransition,
 			t.KeywordOption + t.KeywordOptionSpace,
@@ -74,8 +76,11 @@ func trackCompletions(fields []string, index symbols) []string {
 	if values, ok := speakCompletions(fields); ok {
 		return values
 	}
+	if values, ok := clipCompletions(fields, index); ok {
+		return values
+	}
 	if len(fields) <= 1 {
-		return []string{t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordSpeak, t.KeywordWaveform, t.KeywordTrack}
+		return []string{t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordClip, t.KeywordSpeak, t.KeywordWaveform, t.KeywordTrack}
 	}
 	if fields[len(fields)-1] == t.KeywordEffect {
 		return effectCompletions(fields)
@@ -168,6 +173,40 @@ func speakCompletions(fields []string) ([]string, bool) {
 	return append(values, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude), true
 }
 
+// clipCompletions follows: clip NAME [delay S] [repeat N] [every S] ...
+func clipCompletions(fields []string, index symbols) ([]string, bool) {
+	start := 0
+	if len(fields) > 2 && fields[0] == t.KeywordWaveform {
+		start = 2
+	}
+	if len(fields) <= start || fields[start] != t.KeywordClip {
+		return nil, false
+	}
+	rest := fields[start+1:]
+	if len(rest) == 0 {
+		return index.clips, true
+	}
+	last := rest[len(rest)-1]
+	if last == t.KeywordDelay || last == t.KeywordRepeat || last == t.KeywordEvery {
+		return nil, true
+	}
+	// Schedule keywords come in order: offer only those after the last one used.
+	next := []string{t.KeywordDelay, t.KeywordRepeat, t.KeywordEvery}
+	for _, field := range rest[1:] {
+		switch field {
+		case t.KeywordDelay:
+			next = []string{t.KeywordRepeat, t.KeywordEvery}
+		case t.KeywordRepeat:
+			next = []string{t.KeywordEvery}
+		case t.KeywordEvery:
+			next = []string{}
+		case t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude:
+			return nil, false
+		}
+	}
+	return append(next, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude), true
+}
+
 // effectCompletions lists the effects accepted by the track source; noise has no doppler.
 func effectCompletions(fields []string) []string {
 	for _, field := range fields {
@@ -227,6 +266,7 @@ func collectSymbols(text string) symbols {
 		presets:     []string{},
 		ambiance:    []string{},
 		music:       []string{},
+		clips:       []string{},
 		waveforms:   []string{},
 		transitions: []string{},
 		spaces:      []string{},
@@ -248,6 +288,8 @@ func collectSymbols(text string) symbols {
 				index.ambiance = append(index.ambiance, fields[1])
 			case t.KeywordOption + t.KeywordOptionMusic:
 				index.music = append(index.music, fields[1])
+			case t.KeywordOption + t.KeywordOptionClip:
+				index.clips = append(index.clips, fields[1])
 			case t.KeywordOption + t.KeywordOptionWaveform:
 				index.waveforms = append(index.waveforms, fields[1])
 			case t.KeywordOption + t.KeywordOptionTransition:
@@ -264,6 +306,7 @@ func collectSymbols(text string) symbols {
 	sort.Strings(index.presets)
 	sort.Strings(index.ambiance)
 	sort.Strings(index.music)
+	sort.Strings(index.clips)
 	sort.Strings(index.waveforms)
 	sort.Strings(index.transitions)
 	sort.Strings(index.spaces)

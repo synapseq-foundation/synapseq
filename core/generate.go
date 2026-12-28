@@ -45,6 +45,7 @@ func (lc *LoadedContext) buildAudioRendererOptions(sequence *t.Sequence) *audio.
 		Volume:           sequence.Options.Volume,
 		Ambiance:         sequence.Options.Ambiance,
 		Music:            sequence.Options.Music,
+		Clip:             sequence.Options.Clip,
 		StatusOutput:     lc.appCtx.statusOutput,
 		Colors:           lc.appCtx.statusColors,
 		Progress:         lc.appCtx.statusProgress,

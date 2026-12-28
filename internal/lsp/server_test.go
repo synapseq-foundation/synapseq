@@ -338,3 +338,63 @@ func TestSemanticTokensHighlightSpeakPauses(t *testing.T) {
 		t.Fatalf("semantic tokens = %#v, want %#v", got, want)
 	}
 }
+
+func TestValidateDocumentReportsClipScheduleErrors(t *testing.T) {
+	text := "@clip bell bell\nalpha\n  clip bell every 2 amplitude 10\n\n00:00:00 alpha\n00:00:05 alpha\n"
+	diagnostics := validateDocument(document{uri: uri.URI("untitled:clip"), text: text})
+	if len(diagnostics) != 1 || !strings.Contains(fmt.Sprint(diagnostics[0].Message), "clip every requires repeat") || diagnostics[0].Range.Start.Line != 2 {
+		t.Fatalf("diagnostics = %#v, want clip every error on line 2", diagnostics)
+	}
+}
+
+func TestSemanticTokensClassifyClip(t *testing.T) {
+	got := decodeSemanticTokenData(semanticTokenData("@clip bell sounds/bell\n  clip bell delay 1 repeat 2 every 10 amplitude 60"))
+	want := []uint32{
+		semanticTokenKeyword, semanticTokenVariable, semanticTokenString,
+		semanticTokenKeyword, semanticTokenVariable,
+		semanticTokenParameter, semanticTokenNumber,
+		semanticTokenParameter, semanticTokenNumber,
+		semanticTokenParameter, semanticTokenNumber,
+		semanticTokenParameter, semanticTokenNumber,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("semantic tokens = %#v", got)
+	}
+	for i := range want {
+		if got[i].tokenType != want[i] {
+			t.Fatalf("token %d type = %d, want %d (%#v)", i, got[i].tokenType, want[i], got)
+		}
+	}
+}
+
+func TestClipCompletion(t *testing.T) {
+	index := symbols{clips: []string{"bell"}}
+	tests := []struct {
+		prefix string
+		want   []string
+	}{
+		{`  clip `, []string{"bell"}},
+		{`  clip bell `, []string{types.KeywordDelay, types.KeywordRepeat, types.KeywordEvery, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  clip bell delay `, []string{}},
+		{`  clip bell delay 1 `, []string{types.KeywordRepeat, types.KeywordEvery, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  clip bell repeat 2 `, []string{types.KeywordEvery, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  clip bell repeat 2 every 3 `, []string{types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  waveform sine clip bell `, []string{types.KeywordDelay, types.KeywordRepeat, types.KeywordEvery, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  clip bell amplitude `, []string{types.KeywordLeft}},
+	}
+	for _, tt := range tests {
+		got := completionValues(tt.prefix, index)
+		if !slices.Equal(got, tt.want) && !(len(got) == 0 && len(tt.want) == 0) {
+			t.Fatalf("completion %q = %v, want %v", tt.prefix, got, tt.want)
+		}
+	}
+	if got := completionValues("  ", index); !slices.Contains(got, types.KeywordClip) {
+		t.Fatalf("track completion = %v, want clip", got)
+	}
+	if got := completionValues("@", index); !slices.Contains(got, types.KeywordOption+types.KeywordOptionClip) {
+		t.Fatalf("option completion = %v, want @clip", got)
+	}
+	if got := collectSymbols("@clip bell sounds/bell\n").clips; !slices.Equal(got, []string{"bell"}) {
+		t.Fatalf("collected clips = %v, want [bell]", got)
+	}
+}

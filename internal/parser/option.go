@@ -46,6 +46,7 @@ func (ctx *TextParser) ParseOption(_ string) (*t.ParseOptions, error) {
 		t.KeywordOptionVolume,
 		t.KeywordOptionAmbiance,
 		t.KeywordOptionMusic,
+		t.KeywordOptionClip,
 		t.KeywordOptionExtends,
 		t.KeywordOptionWaveform,
 		t.KeywordOptionTransition,
@@ -101,6 +102,23 @@ func (ctx *TextParser) ParseOption(_ string) (*t.ParseOptions, error) {
 		}
 
 		parsed.Music[name] = content
+	case t.KeywordOptionClip:
+		name, ok := ctx.Line.NextToken()
+		if !ok {
+			return nil, diag.UnexpectedEOF(ctx.Line.EOFSpan(), "clip name")
+		}
+		nameSpan, _ := ctx.Line.LastTokenSpan()
+
+		if err := nr.IsValid(name); err != nil {
+			return nil, diag.Validation(err.Error()).WithSpan(nameSpan).WithFound(name).WithCause(err)
+		}
+
+		content, ok := ctx.Line.NextToken()
+		if !ok {
+			content = name
+		}
+
+		parsed.Clip[name] = content
 	case t.KeywordOptionExtends:
 		content, ok := ctx.Line.NextToken()
 		if !ok {

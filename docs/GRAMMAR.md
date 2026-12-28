@@ -22,6 +22,7 @@ option-line          = "@samplerate" integer
                      | "@volume" integer
                      | "@ambiance" name [path-or-url]
                      | "@music" name [path-or-url]
+                     | "@clip" name [path-or-url]
                      | "@waveform" name waveform-point waveform-point { waveform-point }
                      | "@transition" name transition-point transition-point { transition-point }
                      | "@space" name space-point space-point { space-point }
@@ -35,6 +36,7 @@ track-line           = indent2 tone-track
                      | indent2 noise-track
                      | indent2 ambiance-track
                      | indent2 music-track
+                     | indent2 clip-track
                      | indent2 speak-track ;
 
 tone-track           = [waveform-prefix] "tone" float tone-tail ;
@@ -57,6 +59,7 @@ music-track          = [waveform-prefix] "music" name music-tail ;
 music-tail           = track-end
                      | "effect" music-effect float "intensity" float track-end ;
 
+clip-track           = [waveform-prefix] "clip" name ["delay" float] ["repeat" integer] ["every" float] music-tail ;  (* delay/every 0 through 3600 s; repeat 0 through 1000 *)
 speak-track          = [waveform-prefix] "speak" quoted-string ["speed" float] ["voice" (quoted-string | word)] music-tail ;
 
 track-end            = [space-spec] "amplitude" amplitude-value ;
@@ -167,3 +170,9 @@ Between periods of the same track, `space` ramps like `waveform`, following the 
 Speech plays once from the start of the period whose preset holds it, at full level: it never fades in or out. The period before a starting speech does not transition toward it, and a speech stops at the end of its period without fading; other tracks on the same channel crossfade on their own side of the boundary. When consecutive periods hold the same speech (same text, voice and speed), playback continues instead of restarting. Speech longer than its period, pauses included, is cut at the boundary.
 
 All speech is synthesized before rendering starts, so playback stays real-time; the start delay grows with the amount of text. Parsing and `-test` accept `speak` on every platform. Rendering fails with an error if no speech engine is available (Linux without espeak-ng), a voice is not installed or synthesis fails; speech is never replaced by silence. The Go builder uses `preset.Speak("Relax.").Voice("Ava").SpeechSpeed(0.9)`.
+
+## Clip
+
+`@clip NAME [PATH]` declares a short audio file, and `clip NAME [delay S] [repeat N] [every S] [effect ...] [space ...] amplitude ...` plays it. A local path without extension resolves to `.mp3` first, then `.wav`, as on `@music`; files are read up to 10 MB. The clip waits `delay` seconds after its period starts, plays the file to its end, then plays `repeat` more times, waiting `every` seconds of silence after each play before the next: `clip bell delay 1 repeat 2 every 10 amplitude 30` plays three times, at 1 s, then 10 s after each play ends. All three keywords are optional but must come in that order; `delay` and `every` take seconds from `0` to `3600`, `repeat` an integer from `0` to `1000` (default `0`, a single play), and `every` above `0` requires `repeat` of at least `1`. Without them the clip plays once as soon as the period starts.
+
+Like `speak`, a clip never plays through a transition: it starts at full level on its period start and stops at the period end, cutting a play or skipping the plays left if the period ends first; neighbouring tracks crossfade on their own side of the boundary. Every timeline entry restarts the schedule, even when the same preset or clip continues. Effects, space, amplitude and overrides work as on `music`, and `clip` takes no `tone` override. Clip files load when the clip first plays and stay cached for the render; a missing, oversized or undecodable file is a render error. The Go builder uses `builder.Clip("bell", "sounds/bell")` and `preset.Clip("bell").Delay(1).Repeat(2).Every(10)`.

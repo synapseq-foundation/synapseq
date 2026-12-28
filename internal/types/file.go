@@ -11,6 +11,8 @@ const (
 	MaxAmbianceFileSize = 20 * 1024 * 1024
 	// MaxMusicFileSize is the maximum allowed size for music audio files (80MB)
 	MaxMusicFileSize = 80 * 1024 * 1024
+	// MaxClipFileSize is the maximum allowed size for clip audio files (10MB)
+	MaxClipFileSize = 10 * 1024 * 1024
 )
 
 // FileFormat represents the format of the input/output file

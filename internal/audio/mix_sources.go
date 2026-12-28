@@ -92,7 +92,7 @@ func (r *AudioRenderer) mixAmbiance(channel *t.Channel, signal *channelSignalSta
 	return r.applyEffectToStereo(ch, channel, signal, left, right)
 }
 
-// mixFinite mixes a finite external source (music, speak).
+// mixFinite mixes a finite external source (music, speak, clip).
 func (r *AudioRenderer) mixFinite(state *audiosource.Runtime, channel *t.Channel, signal *channelSignalState, ch, frame int) stereoSample {
 	source := src.NewAmbiance(signal.sourceSignal())
 	if signal.effect.Type == t.EffectDoppler {
