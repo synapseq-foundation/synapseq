@@ -99,6 +99,31 @@ Silence is added by the package itself and is exact on every platform.
 [Request.Text] is always spoken literally; markup such as SSML is not
 interpreted.
 
+# Post-processing
+
+[Request.PostProcessing] applies optional effects to the generated PCM before
+leading and trailing silence is added. Its zero value leaves the audio
+unchanged.
+
+	Field               Range       Default   Effect
+	Warmth              0 .. 100    0         low-frequency shelf boost
+	Softness            0 .. 100    0         high-frequency shelf reduction
+	DeEsser             0 .. 100    0         adaptive sibilance reduction
+	PitchShiftSemitones -6 .. 6     0         pitch shift while preserving duration
+	Compression         0 .. 100    0         dynamic range compression
+	Fade                0 .. 5 s    0         equal fade-in and fade-out on speech
+	Normalize           false/true false     normalize peak to about -1 dBFS
+
+The percentage controls are independent and zero disables each effect. Fade
+applies to the spoken audio; [Request.LeadingSilence] and
+[Request.TrailingSilence] are added afterward. Normalization runs last and can
+change the overall level set by [Request.Volume]. The PCM sample rate and
+channel count are preserved.
+
+Post-processing uses additional CPU and memory and adds time before
+[Synthesize] returns. Pitch shifting is the most expensive effect. Leaving
+[Request.PostProcessing] at its zero value skips the processing stage.
+
 # Output
 
 [Synthesize] returns a [PCM] value with the engine's native sample rate and

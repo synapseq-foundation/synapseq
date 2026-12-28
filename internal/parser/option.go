@@ -51,6 +51,7 @@ func (ctx *TextParser) ParseOption(_ string) (*t.ParseOptions, error) {
 		t.KeywordOptionWaveform,
 		t.KeywordOptionTransition,
 		t.KeywordOptionSpace,
+		t.KeywordOptionSpeak,
 	}
 
 	switch option {
@@ -213,6 +214,12 @@ func (ctx *TextParser) ParseOption(_ string) (*t.ParseOptions, error) {
 			return nil, err
 		}
 		parsed.Spaces = append(parsed.Spaces, definition)
+	case t.KeywordOptionSpeak:
+		definition, err := ctx.parseSpeechConfigDefinition()
+		if err != nil {
+			return nil, err
+		}
+		parsed.SpeakConfigs = append(parsed.SpeakConfigs, definition)
 	default:
 		diagnostic := diag.Parse("invalid option").WithSpan(span).WithFound(option).WithExpected(validOptions...)
 		if suggestion, ok := diag.ClosestMatch(option, validOptions, diag.DefaultSuggestionDistance(option)); ok {

@@ -32,6 +32,9 @@ func (b *sequenceBuilder) mergeExtends(lineNumber int, lineText string, parsedOp
 	if err := validateSpaceDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.Spaces, parsedOptions.Spaces); err != nil {
 		return err
 	}
+	if err := validateSpeechConfigDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.SpeakConfigs, parsedOptions.SpeakConfigs); err != nil {
+		return err
+	}
 	b.rawOptions.Merge(parsedOptions)
 
 	for _, extFile := range parsedOptions.Extends {
@@ -56,6 +59,9 @@ func (b *sequenceBuilder) mergeExtends(lineNumber int, lineText string, parsedOp
 			return err
 		}
 		if err := validateSpaceDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.Spaces, extendsConfig.Options.Spaces); err != nil {
+			return err
+		}
+		if err := validateSpeechConfigDefinitions(b.sourceFile, lineNumber, lineText, b.rawOptions.SpeakConfigs, extendsConfig.Options.SpeakConfigs); err != nil {
 			return err
 		}
 		for _, importedPreset := range extendsConfig.Presets {
@@ -262,6 +268,9 @@ func validateExtendsOptionContent(sourceFile string, lineNumber int, lineText st
 	if err := validateSpaceDefinitions(sourceFile, lineNumber, lineText, rawOptions.Spaces, parsedOptions.Spaces); err != nil {
 		return err
 	}
+	if err := validateSpeechConfigDefinitions(sourceFile, lineNumber, lineText, rawOptions.SpeakConfigs, parsedOptions.SpeakConfigs); err != nil {
+		return err
+	}
 	rawOptions.Merge(parsedOptions)
 	if _, err := rawOptions.Build(); err != nil {
 		return withSource(err, sourceFile, lineNumber, lineText)
@@ -354,6 +363,46 @@ func validateSpaceDefinitions(sourceFile string, lineNumber int, lineText string
 		names = append(names, definition.Name)
 	}
 	return nil
+}
+
+func validateSpeechConfigDefinitions(sourceFile string, lineNumber int, lineText string, existing []t.SpeechConfig, incoming []t.SpeechConfig) error {
+	names := make([]string, 0, len(existing)+len(incoming))
+	for _, definition := range existing {
+		names = append(names, definition.Name)
+	}
+	for _, definition := range incoming {
+		if slices.Contains(names, definition.Name) {
+			return lineDiagnostic(sourceFile, lineNumber, lineText, fmt.Sprintf("duplicate speak config definition: %s", definition.Name))
+		}
+		names = append(names, definition.Name)
+	}
+	return nil
+}
+
+// resolveSpeechConfig returns the speak config named by a track: none when
+// name is empty or none, then built-ins, then @speak definitions.
+func resolveSpeechConfig(name string, span diag.Span, definitions []t.SpeechConfig) (t.SpeechConfig, error) {
+	if name == "" || name == t.SpeechConfigNone {
+		return t.SpeechConfig{}, nil
+	}
+	for _, builtin := range t.BuiltinSpeechConfigs() {
+		if builtin.Name == name {
+			return builtin, nil
+		}
+	}
+	candidates := t.BuiltinSpeechConfigNames()
+	for _, definition := range definitions {
+		if definition.Name == name {
+			return definition, nil
+		}
+		candidates = append(candidates, definition.Name)
+	}
+
+	diagnostic := diag.Validation(fmt.Sprintf("unknown speak config %q", name)).WithSpan(span).WithFound(name).WithExpected(candidates...)
+	if suggestion, ok := diag.ClosestMatch(name, candidates, diag.DefaultSuggestionDistance(name)); ok {
+		diagnostic.WithSuggestion(fmt.Sprintf("did you mean %q?", suggestion))
+	}
+	return t.SpeechConfig{}, diagnostic
 }
 
 func validateSpaceReference(space t.Space, span diag.Span, definitions []t.SpaceDefinition) error {

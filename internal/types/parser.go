@@ -37,6 +37,8 @@ const (
 	KeywordOptionTransition = "transition"
 	// Represents a custom spatial path option
 	KeywordOptionSpace = "space"
+	// KeywordOptionSpeak defines a named speak post-processing config
+	KeywordOptionSpeak = "speak"
 	// Represents a waveform option
 	KeywordWaveform = "waveform"
 	// Represents a sine wave
@@ -92,6 +94,8 @@ const (
 	KeywordSpeak = "speak"
 	// KeywordVoice selects the voice of a speak track
 	KeywordVoice = "voice"
+	// KeywordConfig selects the post-processing config of a speak track
+	KeywordConfig = "config"
 	// KeywordClip is the keyword for short scheduled audio clips
 	KeywordClip = "clip"
 	// KeywordDelay sets the seconds before a clip first plays
@@ -146,14 +150,15 @@ const (
 
 // ParseOptions stores raw option values parsed from text input
 type ParseOptions struct {
-	Values      map[string]string
-	Ambiance    map[string]string
-	Music       map[string]string
-	Clip        map[string]string
-	Extends     []string
-	Waveforms   []WaveformDefinition
-	Transitions []TransitionDefinition
-	Spaces      []SpaceDefinition
+	Values       map[string]string
+	Ambiance     map[string]string
+	Music        map[string]string
+	Clip         map[string]string
+	Extends      []string
+	Waveforms    []WaveformDefinition
+	Transitions  []TransitionDefinition
+	Spaces       []SpaceDefinition
+	SpeakConfigs []SpeechConfig
 }
 
 // NewParseOptions creates an empty ParseOptions instance
@@ -198,6 +203,9 @@ func (po *ParseOptions) Merge(other *ParseOptions) {
 	if po.Spaces == nil {
 		po.Spaces = []SpaceDefinition{}
 	}
+	if po.SpeakConfigs == nil {
+		po.SpeakConfigs = []SpeechConfig{}
+	}
 
 	maps.Copy(po.Values, other.Values)
 	maps.Copy(po.Ambiance, other.Ambiance)
@@ -207,6 +215,7 @@ func (po *ParseOptions) Merge(other *ParseOptions) {
 	po.Waveforms = append(po.Waveforms, other.Waveforms...)
 	po.Transitions = append(po.Transitions, other.Transitions...)
 	po.Spaces = append(po.Spaces, other.Spaces...)
+	po.SpeakConfigs = append(po.SpeakConfigs, other.SpeakConfigs...)
 }
 
 // Build converts parsed raw options into validated SequenceOptions

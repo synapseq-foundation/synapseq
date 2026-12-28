@@ -94,6 +94,9 @@ type Request struct {
 	// TrailingSilence is silence added after the speech. It must not be
 	// negative.
 	TrailingSilence time.Duration
+	// PostProcessing applies optional audio effects after synthesis. Its zero
+	// value leaves the generated audio unchanged.
+	PostProcessing PostProcessing
 }
 
 // PCM is signed 16-bit interleaved audio.
@@ -168,6 +171,9 @@ func Synthesize(ctx context.Context, req Request) (*PCM, error) {
 	if pcm == nil || len(pcm.Samples) == 0 || pcm.SampleRate <= 0 || pcm.Channels <= 0 {
 		return nil, ErrNoAudio
 	}
+	if err := processPostProcessing(ctx, pcm, req.PostProcessing); err != nil {
+		return nil, err
+	}
 	pcm.Samples = padSilence(pcm, req.LeadingSilence, req.TrailingSilence)
 	return pcm, nil
 }
@@ -199,6 +205,9 @@ func normalizeRequest(req *Request) (params, error) {
 	}
 	if req.LeadingSilence < 0 || req.TrailingSilence < 0 {
 		return params{}, fmt.Errorf("%w: silence must not be negative", ErrInvalidRequest)
+	}
+	if err := req.PostProcessing.validate(); err != nil {
+		return params{}, err
 	}
 	req.Voice = strings.TrimSpace(req.Voice)
 	return p, nil

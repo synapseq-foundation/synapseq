@@ -442,6 +442,39 @@ func TestBuilderSpeak(ts *testing.T) {
 	}
 }
 
+func TestBuilderSpeakConfig(ts *testing.T) {
+	builder, err := New(synapseq.NewAppContext())
+	if err != nil {
+		ts.Fatal(err)
+	}
+	builder.SpeakConfig("gentle", 30, 45.5, 20, -1.5, 25, 0.8, true)
+	relax := builder.NewPreset("relax")
+	relax.Speak("Let go.").SpeakConfig("calm").Amplitude(60)
+	relax.Speak("Rest.").SpeakConfig("gentle").Voice("Samantha").Amplitude(60)
+
+	loaded, err := builder.PresetAt(0, relax).PresetAt(30*time.Second, relax).Load()
+	if err != nil {
+		ts.Fatalf("Load: %v", err)
+	}
+	content := string(loaded.RawContent())
+	for _, want := range []string{
+		"@speak gentle 30 45.5 20 -1.5 25 0.8 1\n",
+		`speak config calm "Let go." speed 1.00 amplitude`,
+		`speak config gentle "Rest." speed 1.00 voice "Samantha" amplitude`,
+	} {
+		if !strings.Contains(content, want) {
+			ts.Fatalf("content does not contain %q:\n%s", want, content)
+		}
+	}
+
+	unknown, _ := New(synapseq.NewAppContext())
+	missing := unknown.NewPreset("relax")
+	missing.Speak("Let go.").SpeakConfig("gentle").Amplitude(60)
+	if _, err := unknown.PresetAt(0, missing).PresetAt(30*time.Second, missing).Load(); err == nil || !strings.Contains(err.Error(), `unknown speak config "gentle"`) {
+		ts.Fatalf("expected unknown speak config error, got %v", err)
+	}
+}
+
 func TestBuilderClip(t *testing.T) {
 	t.Chdir(t.TempDir())
 	if err := os.WriteFile("bell.wav", nil, 0o644); err != nil {

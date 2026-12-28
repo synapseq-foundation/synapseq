@@ -113,6 +113,16 @@ the schedule. Use one Speak call per phrase:
 	relax.Speak("Close your eyes.").Voice("Samantha").Amplitude(60)
 	relax.Speak("Breathe in slowly.").Delay(8).Repeat(2).Every(6).SpeechSpeed(0.9).Amplitude(60)
 
+SpeakConfig on a preset applies voice post-processing to the last speak track.
+Use a built-in config (soft, warm, calm, deep; none is the default) or register
+one with Builder.SpeakConfig, whose values follow the @speak option: warmth,
+softness, deesser, pitch, compression, fade, and normalize:
+
+	builder.SpeakConfig("gentle", 30, 45, 20, -1, 25, 0.8, true)
+
+	relax.Speak("Let go.").SpeakConfig("calm").Amplitude(60)
+	relax.Speak("Rest.").SpeakConfig("gentle").Amplitude(60)
+
 The call order of the schedule and speech modifiers does not matter; the
 generated .spsq always uses the accepted order. An Every above zero needs a
 Repeat of at least one, which Load reports. All speech is synthesized before

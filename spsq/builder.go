@@ -23,6 +23,7 @@ type Builder struct {
 	waveforms   []waveformOption
 	transitions []transitionOption
 	spaces      []spaceOption
+	speak       []t.SpeechConfig
 	options     map[string]string
 	presets     []presetEntry
 	presetNames map[string]int
@@ -86,6 +87,7 @@ func New(ctx *synapseq.AppContext) (*Builder, error) {
 		waveforms:   make([]waveformOption, 0),
 		transitions: make([]transitionOption, 0),
 		spaces:      make([]spaceOption, 0),
+		speak:       make([]t.SpeechConfig, 0),
 		options:     make(map[string]string),
 		presets:     make([]presetEntry, 0),
 		presetNames: make(map[string]int),
@@ -133,6 +135,9 @@ func (b *Builder) content() string {
 			fmt.Fprintf(&content, " %s", formatWaveformPoint(point))
 		}
 		content.WriteByte('\n')
+	}
+	for _, config := range b.speak {
+		fmt.Fprintf(&content, "%s%s %s %s\n", opt, t.KeywordOptionSpeak, config.Name, config.Values())
 	}
 	for _, ambiance := range b.ambiance {
 		fmt.Fprintf(&content, "%s%s %s %s\n", opt, t.KeywordOptionAmbiance, ambiance.name, ambiance.path)

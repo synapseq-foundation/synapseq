@@ -78,6 +78,8 @@ type speech struct {
 	Text  string  `json:"text"`
 	Voice string  `json:"voice"`
 	Speed float64 `json:"speed"`
+	// Config is the speak config name; empty means none.
+	Config string `json:"config,omitempty"`
 }
 
 type space struct {
@@ -234,7 +236,7 @@ func presetTracks(preset *t.Preset) []track {
 func convertTrack(index int, src *t.Track) track {
 	var sp *speech
 	if src.Type == t.TrackSpeak {
-		sp = &speech{Text: src.Speech.Text, Voice: src.Speech.Voice, Speed: src.Speech.EffectiveSpeed()}
+		sp = &speech{Text: src.Speech.Text, Voice: src.Speech.Voice, Speed: src.Speech.EffectiveSpeed(), Config: src.Speech.Config.Name}
 	}
 	var sc *schedule
 	if src.Type == t.TrackClip || src.Type == t.TrackSpeak {

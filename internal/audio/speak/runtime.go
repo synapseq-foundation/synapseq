@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	nativespeech "github.com/synapseq-foundation/native-speech"
 
@@ -98,7 +99,21 @@ func Reachable(periods []t.Period) map[string]t.Speech {
 }
 
 func speechRequest(speech t.Speech) nativespeech.Request {
-	return nativespeech.Request{Text: strings.TrimSpace(speech.Text), Voice: speech.Voice, Speed: speech.EffectiveSpeed()}
+	config := speech.Config
+	return nativespeech.Request{
+		Text:  strings.TrimSpace(speech.Text),
+		Voice: speech.Voice,
+		Speed: speech.EffectiveSpeed(),
+		PostProcessing: nativespeech.PostProcessing{
+			Warmth:              config.Warmth,
+			Softness:            config.Softness,
+			DeEsser:             config.DeEsser,
+			PitchShiftSemitones: config.Pitch,
+			Compression:         config.Compression,
+			Fade:                time.Duration(config.Fade * float64(time.Second)),
+			Normalize:           config.Normalize,
+		},
+	}
 }
 
 // synthesizeSegments synthesizes each distinct utterance once, in bounded
@@ -120,7 +135,10 @@ func synthesizeSegments(ctx context.Context, utterances map[string]t.Speech, syn
 		if a.Voice != b.Voice {
 			return a.Voice < b.Voice
 		}
-		return a.Speed < b.Speed
+		if a.Speed != b.Speed {
+			return a.Speed < b.Speed
+		}
+		return fmt.Sprint(a.PostProcessing) < fmt.Sprint(b.PostProcessing)
 	})
 
 	ctx, cancel := context.WithCancelCause(ctx)

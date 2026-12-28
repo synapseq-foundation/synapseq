@@ -53,6 +53,7 @@ Accepted options are:
 - `@waveform NAME POINT POINT [POINT ...]`;
 - `@transition NAME POINT POINT [POINT ...]`;
 - `@space NAME X Y Z X Y Z [X Y Z ...]`;
+- `@speak NAME WARMTH SOFTNESS DEESSER PITCH COMPRESSION FADE NORMALIZE`;
 - `@extends PATH-OR-URL`.
 
 Check:
@@ -235,6 +236,8 @@ Check:
 
 - text is double-quoted, contains spoken text, and uses only `\"` and `\\` escapes; no removed `{2s}`-style pause markers remain;
 - schedule keywords follow the text in the order `delay`, `repeat`, `every` (before `speed`/`voice`), with the same ranges as `clip`; phrases meant to follow each other use separate `speak` tracks whose delays leave room for each phrase;
+- `config NAME`, when present, comes right after `speak` and before the text, and names a built-in (`soft`, `warm`, `calm`, `deep`; `none` is the default) or a declared `@speak`; each `@speak` has exactly seven values in range (warmth, softness, deesser, compression `0` to `100`; pitch `-6` to `6`; fade `0` to `5` s; normalize `0` or `1`), a unique name across `@extends`, and no built-in or `none` name;
+- speak post-processing suits the intent: meditation guidance usually benefits from `calm` or similar softening; pitch beyond about `-3`/`+3` semitones, compression or warmth near `100`, or fades longer than the phrase gap can sound artificial or swallow words; mixing many configs for the same narrator sounds like different speakers;
 - `speed` is `0.5` through `2.0` and precedes `voice`; values below about `0.56` sound the same on macOS;
 - a named `voice` exists on the target platform (`synapseq -voices-list`); voice names differ between macOS, Windows, and Linux (espeak-ng names voices by language, such as "Portuguese (Brazil)"), and Linux needs the `espeak-ng` package;
 - each speech schedule fits inside its period: `delay + (repeat + 1) * phrase length + repeat * every`; speech never fades and is cut at the period end;

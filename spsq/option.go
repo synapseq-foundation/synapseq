@@ -70,6 +70,25 @@ func (b *Builder) Space(name string, points ...float64) *Builder {
 	return b
 }
 
+// SpeakConfig registers a named speak post-processing config, used with
+// Preset.SpeakConfig. warmth, softness, deesser and compression range from 0
+// to 100, pitch from -6 to 6 semitones, and fade from 0 to 5 seconds;
+// normalize scales the peak to about -1 dBFS. The names none, soft, warm,
+// calm and deep are built in.
+func (b *Builder) SpeakConfig(name string, warmth, softness, deesser, pitch, compression, fade float64, normalize bool) *Builder {
+	b.speak = append(b.speak, t.SpeechConfig{
+		Name:        name,
+		Warmth:      warmth,
+		Softness:    softness,
+		DeEsser:     deesser,
+		Pitch:       pitch,
+		Compression: compression,
+		Fade:        fade,
+		Normalize:   normalize,
+	})
+	return b
+}
+
 func formatWaveformPoint(point float64) string {
 	return strconv.FormatFloat(point, 'f', -1, 64)
 }

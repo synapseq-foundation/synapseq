@@ -46,6 +46,7 @@ var syntaxKeywords = map[string]struct{}{
 	t.KeywordOption + t.KeywordOptionWaveform:   {},
 	t.KeywordOption + t.KeywordOptionTransition: {},
 	t.KeywordOption + t.KeywordOptionSpace:      {},
+	t.KeywordOption + t.KeywordOptionSpeak:      {},
 	t.KeywordWaveform:                           {},
 	t.KeywordSine:                               {},
 	t.KeywordSquare:                             {},
@@ -96,6 +97,7 @@ var syntaxParameters = map[string]struct{}{
 	t.KeywordSpace:      {},
 	t.KeywordSpeed:      {},
 	t.KeywordVoice:      {},
+	t.KeywordConfig:     {},
 	t.KeywordDelay:      {},
 	t.KeywordRepeat:     {},
 	t.KeywordEvery:      {},
@@ -158,6 +160,14 @@ func semanticTokenTypeForLine(tokens []lexicalToken, index int) uint32 {
 	value := tokens[index].value
 	if index > 0 && isOptionPath(tokens[0].value, index) {
 		return semanticTokenString
+	}
+	if index > 0 && tokens[index-1].value == t.KeywordConfig {
+		// Built-in speak configs read as keywords only in config position,
+		// so a preset named calm stays a name elsewhere.
+		if t.IsBuiltinSpeechConfigName(value) {
+			return semanticTokenKeyword
+		}
+		return semanticTokenVariable
 	}
 	return semanticTokenType(value)
 }

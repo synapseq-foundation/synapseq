@@ -25,6 +25,7 @@ type ParsedTrackDeclaration struct {
 	WaveformSpan           diag.Span
 	SourceName             string
 	Speech                 t.Speech
+	SpeechConfigSpan       diag.Span
 	Schedule               t.Schedule
 	EffectType             t.EffectType
 	EffectValue            float64
@@ -329,7 +330,6 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 		if err := decl.Schedule.Validate(); err != nil {
 			return nil, diag.Validation(err.Error()).WithSpan(scheduleSpan).WithCause(err)
 		}
-		decl.SourceName = decl.Speech.Key()
 	default:
 		span, _ := ctx.Line.LastTokenSpan()
 		return nil, diag.UnexpectedToken(span, first, t.KeywordTone, t.KeywordNoise, t.KeywordAmbiance, t.KeywordMusic, t.KeywordClip, t.KeywordSpeak, t.KeywordTrack)
@@ -430,9 +430,22 @@ func (ctx *TextParser) parseSourceTrackTail(decl *ParsedTrackDeclaration) error 
 	return nil
 }
 
-// parseSpeech parses: "TEXT" [delay S] [repeat N] [every S] [speed N] [voice "NAME"|NAME].
-// It returns the schedule span for validation errors.
+// parseSpeech parses: [config NAME] "TEXT" [delay S] [repeat N] [every S] [speed N] [voice "NAME"|NAME].
+// It returns the schedule span for validation errors. The config name is
+// resolved by the sequence builder.
 func (ctx *TextParser) parseSpeech(decl *ParsedTrackDeclaration) (diag.Span, error) {
+	if token, ok := ctx.Line.Peek(); ok && token == t.KeywordConfig {
+		ctx.Line.NextToken()
+		name, ok := ctx.Line.NextToken()
+		if !ok {
+			return diag.Span{}, diag.UnexpectedEOF(ctx.Line.EOFSpan(), "speak config name")
+		}
+		decl.SpeechConfigSpan, _ = ctx.Line.LastTokenSpan()
+		if err := nr.IsValid(name); err != nil {
+			return diag.Span{}, diag.Validation(err.Error()).WithSpan(decl.SpeechConfigSpan).WithFound(name).WithCause(err)
+		}
+		decl.Speech.Config.Name = name
+	}
 	text, err := ctx.Line.NextQuotedString("speak text")
 	if err != nil {
 		return diag.Span{}, err

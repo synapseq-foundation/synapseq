@@ -34,6 +34,9 @@ type Speech struct {
 	Text  string
 	Voice string  // ID or name; empty = system default
 	Speed float64 // multiplier; 0 = default
+	// Config is the resolved post-processing; Config.Name is the referenced
+	// @speak or built-in name, empty for none.
+	Config SpeechConfig
 }
 
 // EffectiveSpeed returns Speed, or DefaultSpeechSpeed when it is unset.
@@ -58,11 +61,11 @@ func (s Speech) Validate() error {
 	if speed := s.EffectiveSpeed(); speed < MinSpeechSpeed || speed > MaxSpeechSpeed {
 		return fmt.Errorf("speak speed must be between %.1f and %.1f. Received: %.2f", MinSpeechSpeed, MaxSpeechSpeed, speed)
 	}
-	return nil
+	return s.Config.Validate()
 }
 
 // SpeechBudget enforces MaxSequenceSpeechChars over the distinct utterances of
-// a sequence, counted once per text, voice and speed like synthesis.
+// a sequence, counted once per text, voice, speed and config like synthesis.
 type SpeechBudget struct {
 	seen  map[string]struct{}
 	chars int
@@ -87,7 +90,7 @@ func (b *SpeechBudget) Add(s Speech) error {
 
 // Key identifies the synthesized utterance.
 func (s Speech) Key() string {
-	return fmt.Sprintf("%s %s %s %s", KeywordSpeak, strconv.FormatFloat(s.EffectiveSpeed(), 'f', 2, 64), strconv.Quote(s.Voice), strconv.Quote(s.Text))
+	return fmt.Sprintf("%s %s %s %s %s", KeywordSpeak, strconv.FormatFloat(s.EffectiveSpeed(), 'f', 2, 64), strconv.Quote(s.Voice), s.Config.Values(), strconv.Quote(s.Text))
 }
 
 // ShortText returns the spoken text truncated for status output.

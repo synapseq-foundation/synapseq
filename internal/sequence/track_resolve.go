@@ -36,6 +36,9 @@ func buildTrackFromDeclaration(sourceFile string, lineNumber int, lineText strin
 		},
 		Space: decl.Space,
 	}
+	if track.Type == t.TrackSpeak {
+		track.SourceName = track.Speech.Key()
+	}
 
 	if err := track.Validate(); err != nil {
 		return nil, lineDiagnostic(sourceFile, lineNumber, lineText, err.Error())

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	nativespeech "github.com/synapseq-foundation/native-speech"
 
@@ -100,5 +101,27 @@ func TestAssemble_ConvertsToStereoWAV(ts *testing.T) {
 	}
 	if sample(0, 0) != 1 || sample(0, 1) != 1 || sample(1, 0) != 2 || sample(1, 1) != 2 {
 		ts.Fatal("mono samples must be copied to both channels")
+	}
+}
+
+func TestNewRuntime_PassesSpeakConfig(ts *testing.T) {
+	config := t.SpeechConfig{Name: "gentle", Warmth: 30, Softness: 45, DeEsser: 20, Pitch: -1.5, Compression: 25, Fade: 0.8, Normalize: true}
+	periods := speakPeriods("Relax.")
+	tr := periods[0].TrackStart[0]
+	tr.Speech.Config = config
+	tr.SourceName = tr.Speech.Key()
+	periods[0].TrackStart[0], periods[0].TrackEnd[0] = tr, tr
+
+	var got nativespeech.Request
+	synthesize := func(ctx context.Context, req nativespeech.Request) (*nativespeech.PCM, error) {
+		got = req
+		return fakePCM(ctx, req)
+	}
+	if _, err := NewRuntime(context.Background(), periods, 44100, synthesize); err != nil {
+		ts.Fatal(err)
+	}
+	want := nativespeech.PostProcessing{Warmth: 30, Softness: 45, DeEsser: 20, PitchShiftSemitones: -1.5, Compression: 25, Fade: 800 * time.Millisecond, Normalize: true}
+	if got.PostProcessing != want {
+		ts.Fatalf("PostProcessing = %+v, want %+v", got.PostProcessing, want)
 	}
 }

@@ -23,6 +23,7 @@ type symbols struct {
 	waveforms   []string
 	transitions []string
 	spaces      []string
+	speak       []string
 }
 
 func complete(text string, position protocol.Position) protocol.CompletionItemSlice {
@@ -52,6 +53,7 @@ func completionValues(prefix string, index symbols) []string {
 			t.KeywordOption + t.KeywordOptionWaveform,
 			t.KeywordOption + t.KeywordOptionTransition,
 			t.KeywordOption + t.KeywordOptionSpace,
+			t.KeywordOption + t.KeywordOptionSpeak,
 			t.KeywordOption + t.KeywordOptionExtends,
 		}
 	}
@@ -74,7 +76,7 @@ func trackCompletions(fields []string, index symbols) []string {
 	if values, ok := spaceCompletions(fields, index); ok {
 		return values
 	}
-	if values, ok := speakCompletions(fields); ok {
+	if values, ok := speakCompletions(fields, index); ok {
 		return values
 	}
 	if values, ok := clipCompletions(fields, index); ok {
@@ -133,8 +135,8 @@ func completionFields(prefix string) []string {
 	return fields
 }
 
-// speakCompletions follows: speak "TEXT" [delay S] [repeat N] [every S] [speed N] [voice NAME] ...
-func speakCompletions(fields []string) ([]string, bool) {
+// speakCompletions follows: speak [config NAME] "TEXT" [delay S] [repeat N] [every S] [speed N] [voice NAME] ...
+func speakCompletions(fields []string, index symbols) ([]string, bool) {
 	start := 0
 	if len(fields) > 2 && fields[0] == t.KeywordWaveform {
 		start = 2
@@ -144,7 +146,16 @@ func speakCompletions(fields []string) ([]string, bool) {
 	}
 	rest := fields[start+1:]
 	if len(rest) == 0 {
-		return []string{`""`}, true
+		return []string{t.KeywordConfig, `""`}, true
+	}
+	if rest[0] == t.KeywordConfig {
+		switch len(rest) {
+		case 1:
+			return append(t.BuiltinSpeechConfigNames(), index.speak...), true
+		case 2:
+			return []string{`""`}, true
+		}
+		rest = rest[2:]
 	}
 	if _, err := t.UnquoteSpeechText(rest[0]); err != nil {
 		return nil, true
@@ -253,6 +264,7 @@ func collectSymbols(text string) symbols {
 		waveforms:   []string{},
 		transitions: []string{},
 		spaces:      []string{},
+		speak:       []string{},
 	}
 	for _, line := range strings.Split(text, "\n") {
 		if strings.HasPrefix(line, "  ") {
@@ -279,6 +291,8 @@ func collectSymbols(text string) symbols {
 				index.transitions = append(index.transitions, fields[1])
 			case t.KeywordOption + t.KeywordOptionSpace:
 				index.spaces = append(index.spaces, fields[1])
+			case t.KeywordOption + t.KeywordOptionSpeak:
+				index.speak = append(index.speak, fields[1])
 			}
 			continue
 		}
@@ -293,6 +307,7 @@ func collectSymbols(text string) symbols {
 	sort.Strings(index.waveforms)
 	sort.Strings(index.transitions)
 	sort.Strings(index.spaces)
+	sort.Strings(index.speak)
 	return index
 }
 

@@ -62,9 +62,6 @@ func TestParseTrack_Speak(ts *testing.T) {
 		if decl.Type != t.TrackSpeak || decl.Speech != tt.speech || decl.EffectType != tt.effect || decl.AmplitudePercent != tt.amp {
 			ts.Fatalf("ParseTrackDeclaration(%q) = %+v", tt.line, decl)
 		}
-		if decl.SourceName != tt.speech.Key() {
-			ts.Fatalf("SourceName = %q, want %q", decl.SourceName, tt.speech.Key())
-		}
 	}
 }
 
@@ -90,6 +87,9 @@ func TestParseTrack_SpeakErrors(ts *testing.T) {
 		{`speak "In." speed 1 delay 2 amplitude 50`, "expected"},
 		{`speak "In." repeat 1 delay 2 amplitude 50`, "expected"},
 		{`speak "In." voice "a\\b" amplitude 50`, "cannot contain backslashes"},
+		{`speak config`, "speak config name"},
+		{`speak config "calm" "In." amplitude 50`, ""},
+		{`speak "In." config calm amplitude 50`, "expected"},
 	}
 	for _, tt := range tests {
 		_, err := NewTextParser(tt.line).ParseTrackDeclaration()
@@ -100,7 +100,7 @@ func TestParseTrack_SpeakErrors(ts *testing.T) {
 }
 
 func TestParseTrack_SpeakStringRoundTrip(ts *testing.T) {
-	line := `speak "Say \"om\" \\ now {x}" delay 2.5 repeat 3 every 4 speed 0.9 voice "Aaron (Enhanced)" effect pan 0.1 intensity 30 amplitude 60`
+	line := `speak config calm "Say \"om\" \\ now {x}" delay 2.5 repeat 3 every 4 speed 0.9 voice "Aaron (Enhanced)" effect pan 0.1 intensity 30 amplitude 60`
 	decl, err := NewTextParser(line).ParseTrackDeclaration()
 	if err != nil {
 		ts.Fatal(err)
@@ -112,7 +112,7 @@ func TestParseTrack_SpeakStringRoundTrip(ts *testing.T) {
 	if err != nil {
 		ts.Fatalf("re-parse %q: %v", tr.String(), err)
 	}
-	if again.Speech.Text != decl.Speech.Text || again.Speech.Voice != decl.Speech.Voice || again.SourceName != decl.SourceName || again.Schedule != decl.Schedule {
+	if again.Speech.Text != decl.Speech.Text || again.Speech.Voice != decl.Speech.Voice || again.Speech.Config.Name != "calm" || again.Schedule != decl.Schedule {
 		ts.Fatalf("round trip mismatch: %+v vs %+v", again.Speech, decl.Speech)
 	}
 }
@@ -134,6 +134,68 @@ func TestParseTrack_SpeakSchedule(ts *testing.T) {
 		}
 		if decl.Schedule != tt.schedule || decl.Speech != tt.speech {
 			ts.Fatalf("ParseTrackDeclaration(%q) = schedule %+v speech %+v", tt.line, decl.Schedule, decl.Speech)
+		}
+	}
+}
+
+func TestParseTrack_SpeakConfig(ts *testing.T) {
+	tests := []struct {
+		line string
+		want string
+	}{
+		{`speak "Relax." amplitude 60`, ""},
+		{`speak config calm "Relax." amplitude 60`, "calm"},
+		{`speak config none "Relax." delay 2 speed 0.9 amplitude 60`, "none"},
+		{`waveform sine speak config my-voice "Relax." amplitude 60`, "my-voice"},
+	}
+	for _, tt := range tests {
+		decl, err := NewTextParser(tt.line).ParseTrackDeclaration()
+		if err != nil {
+			ts.Fatalf("ParseTrackDeclaration(%q) error: %v", tt.line, err)
+		}
+		if decl.Speech.Text != "Relax." || decl.Speech.Config.Name != tt.want {
+			ts.Fatalf("ParseTrackDeclaration(%q) speech = %+v, want config %q", tt.line, decl.Speech, tt.want)
+		}
+	}
+}
+
+func TestParseOption_SpeakConfigDefinition(ts *testing.T) {
+	parsed, err := NewTextParser("@speak gentle 30 45.5 20 -1.5 25 0.8 1").ParseOption("")
+	if err != nil {
+		ts.Fatalf("unexpected error: %v", err)
+	}
+	want := []t.SpeechConfig{{Name: "gentle", Warmth: 30, Softness: 45.5, DeEsser: 20, Pitch: -1.5, Compression: 25, Fade: 0.8, Normalize: true}}
+	if !reflect.DeepEqual(parsed.SpeakConfigs, want) {
+		ts.Fatalf("SpeakConfigs = %+v, want %+v", parsed.SpeakConfigs, want)
+	}
+}
+
+func TestParseOption_SpeakConfigDefinitionErrors(ts *testing.T) {
+	tests := []struct {
+		line string
+		want string
+	}{
+		{"@speak", "speak config name"},
+		{"@speak calm 0 0 0 0 0 0 0", "reserved for a built-in config"},
+		{"@speak NONE 0 0 0 0 0 0 0", "reserved for a built-in config"},
+		{"@speak bad:name 0 0 0 0 0 0 0", ""},
+		{"@speak x 0 0 0 0 0 0", "normalize value"},
+		{"@speak x 0 0", "deesser value"},
+		{"@speak x 0 0 0 0 0 0 0 0", "unexpected token after option definition"},
+		{"@speak x 101 0 0 0 0 0 0", "warmth must be between 0 and 100"},
+		{"@speak x 0 -1 0 0 0 0 0", "softness must be between 0 and 100"},
+		{"@speak x 0 0 100.5 0 0 0 0", "deesser must be between 0 and 100"},
+		{"@speak x 0 0 0 -7 0 0 0", "pitch must be between -6 and 6"},
+		{"@speak x 0 0 0 6.5 0 0 0", "pitch must be between -6 and 6"},
+		{"@speak x 0 0 0 0 200 0 0", "compression must be between 0 and 100"},
+		{"@speak x 0 0 0 0 0 5.5 0", "fade must be between 0 and 5"},
+		{"@speak x 0 0 0 0 0 0 2", "normalize must be 0 or 1"},
+		{"@speak x 0 0 0 0 0 0 yes", ""},
+	}
+	for _, tt := range tests {
+		_, err := NewTextParser(tt.line).ParseOption("")
+		if err == nil || !strings.Contains(err.Error(), tt.want) {
+			ts.Errorf("ParseOption(%q) error = %v, want %q", tt.line, err, tt.want)
 		}
 	}
 }
