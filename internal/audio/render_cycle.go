@@ -110,6 +110,10 @@ func (rr *renderRuntime) syncAndPrepare(currentTimeMs int) error {
 		rr.renderer.speakState.CollectActiveIndices(rr.renderer.channels[:])
 		rr.renderer.speakState.PrepareBuffers(t.BufferSize)
 	}
+	if rr.renderer.clipState != nil {
+		rr.renderer.clipState.CollectActiveIndices(rr.renderer.channels[:])
+		rr.renderer.clipState.PrepareBuffers(t.BufferSize)
+	}
 
 	return rr.externalAudioError()
 }
@@ -123,6 +127,9 @@ func (rr *renderRuntime) externalAudioError() error {
 	}
 	if err := rr.renderer.speakState.Err(); err != nil {
 		return fmt.Errorf("speak audio: %w", err)
+	}
+	if err := rr.renderer.clipState.Err(); err != nil {
+		return fmt.Errorf("clip audio: %w", err)
 	}
 	return nil
 }

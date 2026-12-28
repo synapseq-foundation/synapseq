@@ -43,6 +43,7 @@ Supported top-level forms:
 @ambiance ocean
 @music bed audio/meditation
 @music theme
+@clip bell sounds/bell
 @waveform softpulse 0 0 20 60 100 60 20 0
 @transition soft-land 0 2 12 42 78 96 100
 @space drift -100 0 0 100 100 0 0 -100
@@ -51,7 +52,7 @@ Supported top-level forms:
 
 - Sample rate must be an integer greater than zero; default `44100`.
 - Volume must be an integer from `0` through `100`; default `100`.
-- The one-argument ambiance/music form uses the resource name as its path.
+- The one-argument ambiance/music/clip form uses the resource name as its path.
 - A local `@extends` path resolves to `.spsc`, not `.spsq`.
 - `.spsc` files use the same options and preset syntax but cannot contain timeline entries or another `@extends`.
 - Custom waveform definitions require 2 through 16384 decimal points in the range `0..100`. Their names are case-sensitive, unique across the merged sequence, and cannot be `sine`, `square`, `triangle`, or `sawtooth` in any letter case.
@@ -65,9 +66,9 @@ Local paths:
 - omit the file extension;
 - cannot contain spaces because the DSL has no quoting.
 
-Local ambiance resolves `.wav` first, then `.mp3`; WAV is preferable for seamless loops. Local music resolves `.mp3` first, then `.wav`; music is finite and does not loop automatically. Remote URLs must resolve to WAV or MP3 by extension or MIME type.
+Local ambiance resolves `.wav` first, then `.mp3`; WAV is preferable for seamless loops. Local music resolves `.mp3` first, then `.wav`; music is finite and does not loop automatically. Local clips resolve like music (`.mp3` first, then `.wav`) and are read up to 10 MB, so keep them short. Remote URLs must resolve to WAV or MP3 by extension or MIME type.
 
-Declare every ambiance, music, or custom waveform name before referencing it in a track.
+Declare every ambiance, music, clip, or custom waveform name before referencing it in a track.
 
 Custom waveform points are equally spaced around one cycle and linearly interpolated, including the segment from the final point back to the first. Values map as `0 -> -1`, `50 -> 0`, and `100 -> +1`. Use a custom waveform only when the requested shape cannot be expressed clearly with a built-in; do not add one merely for novelty.
 
@@ -183,6 +184,18 @@ Noise colors are `white`, `pink`, and `brown`. Noise effects are `pan`, `modulat
 Ambiance and music support `pan`, `modulation`, `doppler`, `shift`, and `prism`. Their source name must match an `@ambiance` or `@music` declaration. A waveform prefix does not reshape external PCM, but it shapes waveform-driven pan, modulation, and Doppler playback-speed movement. `doppler` is periodic proportional frequency modulation: its value is the sweep rate in cycles per second and intensity is the depth, from ±0% to ±20% at `100` (the strongest), with no dry/wet. On ambiance and music it reads the source at a varying speed with cubic interpolation, preserves source stereo, and gives each track an independent cursor; returning to fixed speed retains position, ambiance continues looping, and music can end slightly earlier or later. On binaural, monaural, and box tones every oscillator receives the same deviation derived from the carrier, so the beats stay exact. `doppler 0` has no effect. `shift` and `prism` ignore the waveform because they use fixed sine/cosine quadrature.
 
 For `pan`, intensity is the dry/wet percentage: `0` preserves the original stereo signal and `100` applies the full waveform-driven pan. For `shift`, the effect value is the total separation in Hz. It is a full-spectrum single-sideband frequency shifter: each channel is shifted on its own, left by `+value/2` Hz and right by `-value/2` Hz, so stereo sources keep their image and every component moves by the same absolute offset (not pitch shifting). Intensity scales the phase-aligned shifted share linearly from none at `0` to an equal dry/shifted mix at `100`, the strongest setting: the dry carrier always remains and beats against its shifted copy inside each ear at `value/2` Hz, with depth equal to the intensity. Non-sine harmonics each move by a fixed Hz offset. On binaural tracks, each carrier is shifted separately, so the wet beat becomes the original beat plus `value`. On white noise, the result may be heard mainly as stereo decorrelation. Prefer modest values and intensity because complex material can become colored, content below about 20 Hz is shifted imperfectly and can fold around DC, and content near Nyquist can alias. For `prism`, the effect value is the box beat `f` in Hz. It applies the Harmonic Box X pattern to the whole signal with the same single-sideband machinery as `shift`, centred so the average pitch is unchanged: each ear gets an upward and a downward copy at half level, left at `±3f/2` Hz and right at `±f/2` Hz (a 240 Hz input with `prism 8` becomes 228/252 Hz left and 236/244 Hz right). Pairs across ears beat binaurally at `f`, the left ear monaurally at `3f`, the right at `f`, and crossed pairs at `2f`. Intensity is a linear dry/wet mix from the original alone at `0` to the copies alone at `100`, the strongest setting. Only `100` gives the pure box pattern: lower values add beats between the original and its copies at `3f/2` left and `f/2` right, dominant around `50`, so use intensity near `100` when the box rates matter. Stereo sources keep their image; content below about `1.5f` Hz folds around DC.
+
+### Clip (short scheduled audio)
+
+```spsq
+  clip bell amplitude 30
+  clip bell delay 1 repeat 2 every 10 amplitude 30
+  clip bell repeat 3 effect pan 0.2 intensity 50 space zen speed 30 amplitude 30
+```
+
+`clip NAME [delay S] [repeat N] [every S]` plays a short `@clip` file inside its period. It waits `delay` seconds after the period starts, plays the file to its end, then plays `repeat` more times with `every` seconds of silence after each play. The three keywords are optional but must appear in this order; `delay` and `every` range `0` to `3600` seconds, `repeat` is an integer `0` to `1000` (default `0`, one play), and `every` above `0` requires `repeat` of at least `1`. With none of them the clip plays once as soon as the period starts. Effects, `space`, amplitude, and overrides follow `music`; there is no `tone` override.
+
+A clip never plays through a transition: it starts at full level on its period start and stops at the period end, cutting the current play and skipping any remaining plays; neighbouring tracks crossfade on their own side. Every timeline entry restarts the schedule, even when the same preset repeats, so a preset repeated at `00:00:00` and `00:05:00` plays its clip schedule twice. Size the period to `delay + plays * clip length + repeat * every`.
 
 ### Speak (text-to-speech)
 
@@ -358,7 +371,7 @@ focus
 
 ## Common failures
 
-- A top-level `tone`, `noise`, `ambiance`, `music`, or `track` line: indent it with exactly two spaces under a preset.
+- A top-level `tone`, `noise`, `ambiance`, `music`, `clip`, or `track` line: indent it with exactly two spaces under a preset.
 - An option below a preset: move every option to the top.
 - A path such as `audio/rain.wav`: remove the local extension (`audio/rain`).
 - An empty preset: add a track or inherit from a populated template.
@@ -372,4 +385,5 @@ focus
 - An unknown, duplicate, or built-in custom waveform name: declare one unique non-built-in name at the top and reference its exact spelling.
 - `space` after `amplitude`, before `effect`, without `speed`, or repeated: write `... [effect ... intensity N] space NAME speed N amplitude N`.
 - An unknown, duplicate, or built-in custom space name, or an odd number of `@space` values: declare unique non-built-in names with complete `x y` pairs.
+- `clip` schedule keywords out of order or `every` without `repeat`: write `clip NAME [delay S] [repeat N] [every S] ... amplitude N`, with `repeat` of at least `1` when `every` is set.
 - Spaces in paths: use a path without spaces because quoting does not exist.

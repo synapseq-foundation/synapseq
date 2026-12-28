@@ -48,6 +48,10 @@ type RuntimeOptions struct {
 	SourceKind string
 	Scope      BufferScope
 	NewAudio   NewAudioFunc
+	// Scheduled plays each period's source on its track's clip schedule and
+	// restarts the schedule on every period start. Requires BufferScopeChannel
+	// and a NewAudio that returns *Audio.
+	Scheduled bool
 }
 
 type Runtime struct {
@@ -75,6 +79,8 @@ type Runtime struct {
 	dopplerReady [t.NumberOfChannels]bool
 	dopplerMask  [t.NumberOfChannels]bool
 	periodStart  [][]int
+	schedules    [][]t.ClipSchedule
+	channelEntry [t.NumberOfChannels]int
 	err          error
 }
 
@@ -117,9 +123,13 @@ func NewRuntime(periods []t.Period, sources map[string]string, sampleRate int, o
 		activeCh:     make([]int, 0, t.NumberOfChannels),
 		periodStart:  periodStart,
 	}
+	if opts.Scheduled {
+		runtime.schedules = precomputeSchedules(periods)
+	}
 
 	for i := range runtime.channelIdx {
 		runtime.channelIdx[i] = -1
+		runtime.channelEntry[i] = -1
 	}
 
 	return runtime, nil
@@ -226,6 +236,18 @@ func PrecomputePeriodStart(periods []t.Period, nameToIndex map[string]int, track
 	return out, nil
 }
 
+func precomputeSchedules(periods []t.Period) [][]t.ClipSchedule {
+	out := make([][]t.ClipSchedule, len(periods))
+	for pIdx := range periods {
+		row := make([]t.ClipSchedule, t.NumberOfChannels)
+		for ch := range t.NumberOfChannels {
+			row[ch] = periods[pIdx].TrackStart[ch].Clip
+		}
+		out[pIdx] = row
+	}
+	return out
+}
+
 func (ar *Runtime) Close() error {
 	if ar == nil {
 		return nil
@@ -272,6 +294,17 @@ func (ar *Runtime) UpdateChannelIndex(ch int, periodIdx int, trackType t.TrackTy
 	}
 
 	changedSource := nextIdx != ar.channelIdx[ch]
+	if ar.schedules != nil {
+		// Every period start restarts the schedule, even for the same source.
+		if nextIdx >= 0 && periodIdx != ar.channelEntry[ch] {
+			changedSource = true
+			ar.closeChannelAudio(ch)
+		}
+		ar.channelEntry[ch] = periodIdx
+		if nextIdx < 0 {
+			ar.channelEntry[ch] = -1
+		}
+	}
 	if changedSource {
 		ar.ResetDoppler(ch)
 	}
@@ -638,8 +671,8 @@ func (ar *Runtime) audioForChannel(ch int) (SampleAudio, error) {
 		if err != nil {
 			return nil, err
 		}
-		ar.channelAudio[ch] = audio
-		return audio, nil
+		ar.channelAudio[ch] = ar.scheduleChannelAudio(ch, audio)
+		return ar.channelAudio[ch], nil
 	}
 	if ar.newAudio == nil {
 		return nil, nil
@@ -649,8 +682,21 @@ func (ar *Runtime) audioForChannel(ch int) (SampleAudio, error) {
 	if err != nil {
 		return nil, err
 	}
-	ar.channelAudio[ch] = audio
-	return audio, nil
+	ar.channelAudio[ch] = ar.scheduleChannelAudio(ch, audio)
+	return ar.channelAudio[ch], nil
+}
+
+// scheduleChannelAudio wraps a channel's audio in the clip schedule of the
+// period it entered, when the runtime is scheduled.
+func (ar *Runtime) scheduleChannelAudio(ch int, audio SampleAudio) SampleAudio {
+	if ar.schedules == nil {
+		return audio
+	}
+	finite, ok := audio.(*Audio)
+	if !ok || ar.channelEntry[ch] < 0 {
+		return audio
+	}
+	return newScheduledAudio(finite, ar.schedules[ar.channelEntry[ch]][ch], ar.sampleRate)
 }
 
 func (ar *Runtime) closeChannelAudio(ch int) {

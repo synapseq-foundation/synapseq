@@ -30,9 +30,9 @@ Use this skill when the main action is create, generate, produce, assemble, recr
 Extract these requirements from the request:
 
 - intended experience and total duration;
-- preferred method: pure tone, binaural, monaural, box (Harmonic Box X), isochronic, noise, ambiance, music, spoken guidance (`speak`), or a combination;
+- preferred method: pure tone, binaural, monaural, box (Harmonic Box X), isochronic, noise, ambiance, music, short scheduled cues (`clip`), spoken guidance (`speak`), or a combination;
 - headphone availability when considering binaural beats;
-- available local paths or URLs for ambiance and music;
+- available local paths or URLs for ambiance, music, and clips (clips are read up to 10 MB);
 - for spoken guidance: the script text, language, target platform (macOS, Windows, or Linux with espeak-ng, whose voices sound synthetic), and preferred voice;
 - desired output path;
 - any existing `.spsq` supplied as a read-only design or content reference.
@@ -54,7 +54,7 @@ Treat focus, sleep, relaxation, meditation, and similar terms as creative listen
 7. Use a template only when two or more playable presets share a base containing multiple tracks and each variant changes only a small subset of parameters. Define presets directly when there is only one variant, only one simple track, most parameters change, or the source/effect types or channel layout differ.
 8. Keep amplitudes conservative unless the user supplied exact values. When setting distinct left/right amplitudes, use them deliberately as final post-effect channel balance; avoid stacking many high-amplitude tracks merely to make a sequence sound stronger. Select non-sine waveforms for `doppler` deliberately because they shape its pitch or playback-speed motion on tones, ambiance, and music; do not use it on noise. Pan intensity is dry/wet; use `0` for the untouched stereo signal. Use `shift` modestly: its value is total Hz separation, intensity scales effect strength from none at `0` to an equal dry/shifted mix at `100`, and its wet path can add components to tones, change harmonic ratios, or decorrelate noise. Use `prism` the same way when the user wants Harmonic Box X style beats from music, ambiance, or noise: its value is the box beat, and intensity `100` leaves only the four detuned copies. Add `space NAME speed VALUE` immediately before `amplitude` only when spatial movement is requested; prefer slow speeds (up to about `40`, roughly 100 seconds per cycle or slower), and keep a stable unmoved anchor. `space` keeps each ear's binaural carrier, so it may be used on binaural tracks.
 
-Do not invent ambiance or music assets. Use only paths, URLs, or named resources supplied by the user or already present in the sequence and its `.spsc` dependencies. If a requested external layer has no source, ask for it or omit that layer and say so.
+Do not invent ambiance, music, or clip assets. Use only paths, URLs, or named resources supplied by the user or already present in the sequence and its `.spsc` dependencies. If a requested external layer has no source, ask for it or omit that layer and say so.
 
 ## Enforce immutable inputs
 
@@ -74,7 +74,7 @@ For a sequence derived from an existing file:
 
 1. Use an explicitly requested output only when it differs from the source and does not already exist.
 2. If the requested output is the source or any other existing path, do not write; ask for a new path.
-3. If no output is requested, create it beside the source so relative `@extends`, ambiance, and music paths retain their meaning.
+3. If no output is requested, create it beside the source so relative `@extends`, ambiance, music, and clip paths retain their meaning.
 4. Prefer `<source-stem>-v2.spsq`; if the source already ends in `-vN`, increment `N`. If that path exists, continue to the next unused version. A descriptive lowercase hyphenated name requested by the user is also acceptable when unused.
 5. If the user requests another directory, verify that every relative dependency remains valid from the new location. If SPSQ path rules prevent that, ask for a compatible destination; do not copy or modify dependencies or media.
 

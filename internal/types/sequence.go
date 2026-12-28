@@ -28,6 +28,8 @@ type SequenceOptions struct {
 	Ambiance map[string]string
 	// List of music audio files
 	Music map[string]string
+	// List of clip audio files
+	Clip map[string]string
 	// List of configuration for options and presets to extend from
 	Extends []string
 }

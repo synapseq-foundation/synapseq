@@ -26,6 +26,7 @@ func buildTrackFromDeclaration(sourceFile string, lineNumber int, lineText strin
 		},
 		SourceName:  decl.SourceName,
 		Speech:      decl.Speech,
+		Clip:        decl.Clip,
 		NoiseSmooth: decl.NoiseSmooth,
 		Waveform:    decl.Waveform,
 		Effect: t.Effect{

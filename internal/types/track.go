@@ -40,6 +40,8 @@ const (
 	TrackHarmonicBox
 	// Track is text-to-speech synthesized before rendering
 	TrackSpeak
+	// Track is a short audio clip scheduled from its period start
+	TrackClip
 )
 
 // String returns the string representation of the TrackType
@@ -71,6 +73,8 @@ func (tr TrackType) String() string {
 		return KeywordBox
 	case TrackSpeak:
 		return KeywordSpeak
+	case TrackClip:
+		return KeywordClip
 	default:
 		return "unknown"
 	}
@@ -94,6 +98,8 @@ type Track struct {
 	SourceName string
 	// Text-to-speech settings (speak tracks only)
 	Speech Speech
+	// Playback schedule (clip tracks only)
+	Clip ClipSchedule
 	// Noise smooth (0-100, for 0-100%)
 	NoiseSmooth float64
 	// Effect configuration
@@ -173,6 +179,13 @@ func (tr *Track) Validate() error {
 		if err := tr.Speech.Validate(); err != nil {
 			return err
 		}
+	case TrackClip:
+		if err := tr.Clip.Validate(); err != nil {
+			return err
+		}
+	}
+	if tr.Type != TrackClip && !tr.Clip.IsZero() {
+		return fmt.Errorf("delay, repeat and every are only supported by %s tracks", KeywordClip)
 	}
 
 	return nil
@@ -188,7 +201,7 @@ func effectSupportedByTrack(trackType TrackType, effectType EffectType) bool {
 		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectDoppler || effectType == EffectShift || effectType == EffectPrism
 	case TrackWhiteNoise, TrackPinkNoise, TrackBrownNoise:
 		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectShift || effectType == EffectPrism
-	case TrackAmbiance, TrackMusic, TrackSpeak:
+	case TrackAmbiance, TrackMusic, TrackSpeak, TrackClip:
 		return effectType == EffectPan || effectType == EffectModulation || effectType == EffectDoppler || effectType == EffectShift || effectType == EffectPrism
 	default:
 		return false
@@ -231,6 +244,12 @@ func (tr *Track) String() string {
 			return fmt.Sprintf("%s %s %s %s%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), keyword, tr.SourceName, tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		}
 		return fmt.Sprintf("%s %s %s %s %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), keyword, tr.SourceName, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+	case TrackClip:
+		source := fmt.Sprintf("%s %s%s", KeywordClip, tr.SourceName, tr.Clip.String())
+		if tr.Effect.Type == EffectOff {
+			return fmt.Sprintf("%s %s %s%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), source, tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
+		}
+		return fmt.Sprintf("%s %s %s %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), source, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 	case TrackSpeak:
 		source := fmt.Sprintf("%s %s %s %s", KeywordSpeak, QuoteSpeechText(tr.Speech.Text), KeywordSpeed, strconv.FormatFloat(tr.Speech.EffectiveSpeed(), 'f', 2, 64))
 		if tr.Speech.Voice != "" {
@@ -288,7 +307,7 @@ func (tr *Track) shortStringWithoutSpace() string {
 		} else {
 			return fmt.Sprintf(" (%s %s:%.2f %s:%.2f %s:%.2f %s:%.2f %s:%.2f)", tr.Type.String(), KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent(), KeywordSmooth, tr.NoiseSmooth, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent())
 		}
-	case TrackAmbiance, TrackMusic:
+	case TrackAmbiance, TrackMusic, TrackClip:
 		if tr.Effect.Type == EffectOff {
 			return fmt.Sprintf(" (%s %s:%.2f %s:%.2f)", tr.SourceName, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		} else {

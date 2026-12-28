@@ -43,6 +43,7 @@ type options struct {
 	Volume     int               `json:"volume"`
 	Ambiance   map[string]string `json:"ambiance"`
 	Music      map[string]string `json:"music"`
+	Clip       map[string]string `json:"clip"`
 	Extends    []string          `json:"extends"`
 }
 
@@ -63,7 +64,14 @@ type track struct {
 	Effect      effect     `json:"effect"`
 	Space       space      `json:"space"`
 	Speech      *speech    `json:"speech,omitempty"`
+	Clip        *clip      `json:"clip,omitempty"`
 	Line        string     `json:"line"`
+}
+
+type clip struct {
+	Delay  float64 `json:"delay"`
+	Repeat int     `json:"repeat"`
+	Every  float64 `json:"every"`
 }
 
 type speech struct {
@@ -171,6 +179,7 @@ func sequenceOptions(opts *t.SequenceOptions) options {
 		Volume:     opts.Volume,
 		Ambiance:   stringMap(opts.Ambiance),
 		Music:      stringMap(opts.Music),
+		Clip:       stringMap(opts.Clip),
 		Extends:    extends,
 	}
 }
@@ -227,8 +236,13 @@ func convertTrack(index int, src *t.Track) track {
 	if src.Type == t.TrackSpeak {
 		sp = &speech{Text: src.Speech.Text, Voice: src.Speech.Voice, Speed: src.Speech.EffectiveSpeed()}
 	}
+	var cl *clip
+	if src.Type == t.TrackClip {
+		cl = &clip{Delay: src.Clip.Delay, Repeat: src.Clip.Repeat, Every: src.Clip.Every}
+	}
 	return track{
 		Speech:    sp,
+		Clip:      cl,
 		Index:     index,
 		Waveform:  src.Waveform.String(),
 		Type:      src.Type.String(),

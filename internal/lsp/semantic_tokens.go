@@ -41,6 +41,7 @@ var syntaxKeywords = map[string]struct{}{
 	t.KeywordOption + t.KeywordOptionVolume:     {},
 	t.KeywordOption + t.KeywordOptionAmbiance:   {},
 	t.KeywordOption + t.KeywordOptionMusic:      {},
+	t.KeywordOption + t.KeywordOptionClip:       {},
 	t.KeywordOption + t.KeywordOptionExtends:    {},
 	t.KeywordOption + t.KeywordOptionWaveform:   {},
 	t.KeywordOption + t.KeywordOptionTransition: {},
@@ -64,6 +65,7 @@ var syntaxKeywords = map[string]struct{}{
 	t.KeywordAmbiance:                           {},
 	t.KeywordMusic:                              {},
 	t.KeywordSpeak:                              {},
+	t.KeywordClip:                               {},
 	t.KeywordPure:                               {},
 	t.KeywordTransitionSteady:                   {},
 	t.KeywordTransitionEaseOut:                  {},
@@ -94,6 +96,9 @@ var syntaxParameters = map[string]struct{}{
 	t.KeywordSpace:      {},
 	t.KeywordSpeed:      {},
 	t.KeywordVoice:      {},
+	t.KeywordDelay:      {},
+	t.KeywordRepeat:     {},
+	t.KeywordEvery:      {},
 }
 
 type semanticToken struct {
@@ -200,7 +205,7 @@ func isOptionPath(option string, index int) bool {
 	switch option {
 	case t.KeywordOption + t.KeywordOptionExtends:
 		return index == 1
-	case t.KeywordOption + t.KeywordOptionAmbiance, t.KeywordOption + t.KeywordOptionMusic:
+	case t.KeywordOption + t.KeywordOptionAmbiance, t.KeywordOption + t.KeywordOptionMusic, t.KeywordOption + t.KeywordOptionClip:
 		return index == 2
 	default:
 		return false

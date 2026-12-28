@@ -49,6 +49,7 @@ Accepted options are:
 - `@volume INTEGER`;
 - `@ambiance NAME [PATH-OR-URL]`;
 - `@music NAME [PATH-OR-URL]`;
+- `@clip NAME [PATH-OR-URL]`;
 - `@waveform NAME POINT POINT [POINT ...]`;
 - `@transition NAME POINT POINT [POINT ...]`;
 - `@space NAME X Y Z X Y Z [X Y Z ...]`;
@@ -59,12 +60,13 @@ Check:
 - sample rate is a positive integer;
 - volume is `0` through `100`;
 - resource names are valid and unique where required;
-- every ambiance/music track references a declaration;
+- every ambiance/music/clip track references a declaration;
 - every declaration that appears intended for playback is actually referenced;
 - each custom transition has 2 through 256 non-decreasing `0..100` points, starts at `0`, ends at `100`, and does not use a built-in transition name;
 - local paths are relative, use `/`, contain no `..`, spaces, backslashes, roots, drive prefixes, or extensions;
 - local ambiance resolves `.wav` before `.mp3`;
 - local music resolves `.mp3` before `.wav`;
+- local clips resolve `.mp3` before `.wav` and are read only up to 10 MB;
 - local extends resolves to `.spsc`;
 - remote resources identify or serve WAV/MP3 where validation can verify them;
 - dependencies exist and are readable.
@@ -114,7 +116,9 @@ Supported source families:
 - `tone`;
 - `noise`;
 - `ambiance`;
-- `music`.
+- `music`;
+- `clip`;
+- `speak`.
 
 ### Tones
 
@@ -153,7 +157,7 @@ Effects:
 
 - tone: `pan`, `modulation`, `doppler`, `shift`, `prism`;
 - noise: `pan`, `modulation`, `shift`, `prism`;
-- ambiance/music/speak: `pan`, `modulation`, `doppler`, `shift`, `prism`.
+- ambiance/music/clip/speak: `pan`, `modulation`, `doppler`, `shift`, `prism`.
 
 Check:
 
@@ -239,6 +243,16 @@ Check:
 - each track stays within 1,000 spoken characters and 5 minutes of pauses, and the sequence (with `@extends`) within 10,000 distinct spoken characters; split long scripts across presets and periods;
 - long scripts add start-up delay because all speech is synthesized before rendering.
 
+### Clip tracks
+
+Check:
+
+- the form is `clip NAME [delay S] [repeat N] [every S] ...` with the schedule keywords in that order; `delay` and `every` are `0` through `3600` seconds, `repeat` is `0` through `1000`, and `every` above `0` has `repeat` of at least `1`;
+- the schedule fits its period: `delay + (repeat + 1) * clip length + repeat * every` should not exceed the period, because the clip is cut at the period end and remaining plays are skipped;
+- a repeated preset restarts the clip schedule at every timeline entry; confirm repeated chimes at hold or fade markers are intended;
+- clips never fade through transitions, so a loud clip right at a period start can sound abrupt; prefer a short `delay` or a clip with its own soft attack;
+- the clip file is short (a cue, chime, or bell) rather than a bed that belongs on `music`.
+
 ## Structural quality
 
 Compare effective tracks by channel order between every consecutive pair of presets.
@@ -261,6 +275,7 @@ Check:
 - Two identical timeline states do not evolve merely because a transition keyword is present.
 - A transition belongs to the interval after the line where it is written.
 - Music becomes silent when its finite file ends; the SPSQ timeline may continue.
+- A clip restarts its schedule on every timeline entry, including repeated presets used as fade markers.
 - Ambiance loops and may expose MP3 padding at loop points.
 - A source/effect mismatch crossfades instead of interpolating parameters.
 - Amplitude is a control percentage, not dB SPL.

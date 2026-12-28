@@ -435,3 +435,33 @@ func TestBuilderSpeak(ts *testing.T) {
 		ts.Fatalf("content does not contain %q:\n%s", want, content)
 	}
 }
+
+func TestBuilderClip(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("bell.wav", nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	builder, err := New(synapseq.NewAppContext())
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+	builder.Clip("bell", "bell")
+
+	alpha := builder.NewPreset("alpha")
+	alpha.Clip("bell").Delay(1).Repeat(2).Every(10).Pan(0.2).Intensity(50).Amplitude(10)
+
+	loaded, err := builder.SilenceAt(0).PresetAt(15*time.Second, alpha).PresetAt(time.Minute, alpha).Load()
+	if err != nil {
+		t.Fatalf("Load error: %v", err)
+	}
+	content := string(loaded.RawContent())
+	for _, want := range []string{
+		"@clip bell\n",
+		"  waveform sine clip bell delay 1 repeat 2 every 10 effect pan 0.20 intensity 50.00 amplitude left 10.00 right 10.00\n",
+	} {
+		if !strings.Contains(content, want) {
+			t.Fatalf("generated content missing %q:\n%s", want, content)
+		}
+	}
+}

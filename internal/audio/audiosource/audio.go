@@ -451,6 +451,15 @@ func (aa *Audio) restartAt(index int) error {
 }
 
 func (aa *Audio) ReadSamplesAt(index int, samples []int, numSamples int) (int, error) {
+	if aa.playbackMode == PlaybackFinite {
+		numSamples = min(numSamples, len(samples))
+		n, _, err := aa.ReadFiniteAt(index, samples, numSamples)
+		if err != nil {
+			return n, err
+		}
+		zeroSamples(samples[n:numSamples])
+		return numSamples, nil
+	}
 	if numSamples > len(samples) {
 		numSamples = len(samples)
 	}
@@ -477,12 +486,6 @@ func (aa *Audio) ReadSamplesAt(index int, samples []int, numSamples int) (int, e
 		samplesRead += n
 
 		if err == io.EOF || n < remaining {
-			if aa.playbackMode == PlaybackFinite {
-				for i := samplesRead; i < numSamples; i++ {
-					samples[i] = 0
-				}
-				return numSamples, nil
-			}
 			if restartErr := aa.restartAt(index); restartErr != nil {
 				return samplesRead, fmt.Errorf("failed to restart %s audio index %d: %w", aa.sourceKind, index, restartErr)
 			}
@@ -494,6 +497,41 @@ func (aa *Audio) ReadSamplesAt(index int, samples []int, numSamples int) (int, e
 	}
 
 	return samplesRead, nil
+}
+
+// ReadFiniteAt reads up to numSamples from index without looping. It returns
+// the samples actually decoded and reports eof once the source has ended; the
+// caller decides what to do with the rest of the buffer.
+func (aa *Audio) ReadFiniteAt(index int, samples []int, numSamples int) (int, bool, error) {
+	if numSamples > len(samples) {
+		numSamples = len(samples)
+	}
+	if aa.closed || len(aa.filePaths) == 0 {
+		return 0, true, nil
+	}
+	if index < 0 || index >= len(aa.filePaths) {
+		return 0, false, fmt.Errorf("invalid %s index: %d", aa.sourceKind, index)
+	}
+	if aa.decoders[index] == nil {
+		if err := aa.openFromCache(index); err != nil {
+			return 0, false, err
+		}
+	}
+
+	samplesRead := 0
+	for samplesRead < numSamples {
+		remaining := numSamples - samplesRead
+		n, err := aa.readFromDecoderAt(index, samples[samplesRead:numSamples], remaining)
+		samplesRead += n
+		if err != nil && err != io.EOF {
+			return samplesRead, false, fmt.Errorf("error reading %s audio index %d: %w", aa.sourceKind, index, err)
+		}
+		// Decoders may return short reads before the end; only io.EOF ends playback.
+		if err == io.EOF {
+			return samplesRead, true, nil
+		}
+	}
+	return samplesRead, false, nil
 }
 
 func (aa *Audio) readFromDecoderAt(index int, samples []int, maxSamples int) (int, error) {

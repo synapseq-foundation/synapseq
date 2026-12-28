@@ -103,6 +103,11 @@ func GetMusicFile(filePath string) ([]byte, t.AmbianceAudioFormat, error) {
 	return getAudioFile(filePath, t.MaxMusicFileSize, "music")
 }
 
+// GetClipFile retrieves a WAV or MP3 clip file from a local path or URL.
+func GetClipFile(filePath string) ([]byte, t.AmbianceAudioFormat, error) {
+	return getAudioFile(filePath, t.MaxClipFileSize, "clip")
+}
+
 func getAudioFile(filePath string, maxSize int64, sourceKind string) ([]byte, t.AmbianceAudioFormat, error) {
 	if filePath == "-" {
 		return nil, t.AmbianceAudioUnknown, fmt.Errorf("stdin (-) is not supported for %s audio", sourceKind)

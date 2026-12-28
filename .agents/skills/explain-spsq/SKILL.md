@@ -65,7 +65,7 @@ Run only one applicable command. Validation is evidence for the explanation, not
 
 Do not dump every numeric field into prose. Group stable facts in compact tables and spend detail on relationships, changes over time, and surprising semantics. In particular, make clear that a transition written on one timeline entry controls the interval leading to the next entry.
 
-Do not inspect, decode, play, or characterize the actual contents of ambiance or music files. Explain only how the sequence references and processes those sources.
+Do not inspect, decode, play, or characterize the actual contents of ambiance, music, or clip files. Explain only how the sequence references and processes those sources.
 
 ## Explain invalid input
 
@@ -89,7 +89,7 @@ For a general syntax lesson, cover:
 1. line orientation, whitespace tokenization, comments, and two-space indentation;
 2. options, resource declarations, and optional named custom waveforms and spatial paths;
 3. normal presets, templates, inheritance, and overrides;
-4. tone, noise, ambiance, music, and speak tracks;
+4. tone, noise, ambiance, music, clip, and speak tracks;
 5. timeline timestamps, transitions, steps, `silence`, fades, and crossfades;
 6. the difference between accepted syntax and perceptual design choices.
 

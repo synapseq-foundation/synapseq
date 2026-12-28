@@ -505,3 +505,23 @@ func TestIsRemoteFile(ts *testing.T) {
 		})
 	}
 }
+
+func TestGetClipFile_LimitsReadTo10MB(ts *testing.T) {
+	path := filepath.Join(ts.TempDir(), "large.wav")
+	f, err := os.Create(path)
+	if err != nil {
+		ts.Fatal(err)
+	}
+	if err := f.Truncate(t.MaxClipFileSize + 1024); err != nil {
+		ts.Fatal(err)
+	}
+	f.Close()
+
+	data, _, err := GetClipFile(path)
+	if err != nil {
+		ts.Fatal(err)
+	}
+	if len(data) != t.MaxClipFileSize {
+		ts.Fatalf("GetClipFile() read %d bytes, want the %d byte clip limit", len(data), t.MaxClipFileSize)
+	}
+}

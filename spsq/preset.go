@@ -53,6 +53,48 @@ func (p *Preset) Music(name string) *Preset {
 	})
 }
 
+// Clip adds a clip track that plays once at its period start. Use Delay,
+// Repeat and Every to schedule it.
+func (p *Preset) Clip(name string) *Preset {
+	return p.addTrack(t.Track{
+		Type:       t.TrackClip,
+		SourceName: name,
+		Waveform:   t.WaveformSine,
+	})
+}
+
+// Delay sets the seconds the last clip track waits after its period starts.
+func (p *Preset) Delay(seconds float64) *Preset {
+	if track := p.clipTrack(); track != nil {
+		track.Clip.Delay = seconds
+	}
+	return p
+}
+
+// Repeat sets how many extra times the last clip track plays.
+func (p *Preset) Repeat(count int) *Preset {
+	if track := p.clipTrack(); track != nil {
+		track.Clip.Repeat = count
+	}
+	return p
+}
+
+// Every sets the seconds of silence after each play of the last clip track
+// before it repeats.
+func (p *Preset) Every(seconds float64) *Preset {
+	if track := p.clipTrack(); track != nil {
+		track.Clip.Every = seconds
+	}
+	return p
+}
+
+func (p *Preset) clipTrack() *t.Track {
+	if track := p.lastTrack(); track != nil && track.Type == t.TrackClip {
+		return track
+	}
+	return nil
+}
+
 // Speak adds a text-to-speech track.
 func (p *Preset) Speak(text string) *Preset {
 	return p.addTrack(t.Track{
