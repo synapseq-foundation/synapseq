@@ -41,7 +41,7 @@ func AdjustPeriods(last, next *t.Period) error {
 			tr0.Effect.Intensity = tr2.Effect.Intensity
 			tr0.SourceName = tr2.SourceName
 			tr0.Speech = tr2.Speech
-			tr0.Clip = tr2.Clip
+			tr0.Schedule = tr2.Schedule
 		}
 
 		if tr2.Type == t.TrackSilence {
@@ -54,7 +54,7 @@ func AdjustPeriods(last, next *t.Period) error {
 			tr2.Effect.Type = tr1.Effect.Type
 			tr2.SourceName = tr1.SourceName
 			tr2.Speech = tr1.Speech
-			tr2.Clip = tr1.Clip
+			tr2.Schedule = tr1.Schedule
 			tr2.Waveform = tr1.Waveform
 			tr2.Space = tr1.Space
 		}
@@ -86,7 +86,7 @@ func AdjustPeriods(last, next *t.Period) error {
 		tr1.Space = tr2.Space
 		tr1.SourceName = tr2.SourceName
 		tr1.Speech = tr2.Speech
-		tr1.Clip = tr2.Clip
+		tr1.Schedule = tr2.Schedule
 	}
 	return nil
 }
@@ -98,16 +98,10 @@ func isPeriodBoundTrack(track t.Track) bool {
 }
 
 // periodBoundBoundary reports whether a period-bound track starts or stops at
-// the boundary. Speech with the same text continues across entries; a clip
-// restarts its schedule on every entry, so any clip side is a boundary.
+// the boundary. Speech and clips restart their schedule on every entry, so any
+// period-bound side is a boundary.
 func periodBoundBoundary(last, next t.Track) bool {
-	if last.Type == t.TrackClip || next.Type == t.TrackClip {
-		return true
-	}
-	if last.Type != t.TrackSpeak && next.Type != t.TrackSpeak {
-		return false
-	}
-	return last.Type != next.Type || last.SourceName != next.SourceName
+	return isPeriodBoundTrack(last) || isPeriodBoundTrack(next)
 }
 
 // adjustPeriodBoundBoundary keeps speech and clips out of transitions: they

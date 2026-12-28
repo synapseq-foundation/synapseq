@@ -148,12 +148,6 @@ func semanticTokens(text string) []semanticToken {
 
 		for tokenIndex, token := range lexical {
 			tokenType := semanticTokenTypeForLine(lexical, tokenIndex)
-			if tokenType == semanticTokenString && strings.HasPrefix(token.value, `"`) {
-				for _, piece := range quotedStringPieces(token) {
-					result = append(result, makeSemanticToken(line, uint32(lineIndex), piece.start, piece.end, piece.tokenType))
-				}
-				continue
-			}
 			result = append(result, makeSemanticToken(line, uint32(lineIndex), token.start, token.end, tokenType))
 		}
 	}
@@ -166,39 +160,6 @@ func semanticTokenTypeForLine(tokens []lexicalToken, index int) uint32 {
 		return semanticTokenString
 	}
 	return semanticTokenType(value)
-}
-
-type stringPiece struct {
-	start, end int
-	tokenType  uint32
-}
-
-// quotedStringPieces marks speak pauses such as {2s} as numbers inside a string.
-func quotedStringPieces(token lexicalToken) []stringPiece {
-	pieces := []stringPiece{}
-	value := token.value
-	textStart := 0
-	for i := 1; i < len(value); i++ {
-		switch value[i] {
-		case '\\':
-			i++
-		case '{':
-			end := strings.IndexByte(value[i:], '}')
-			if end < 0 {
-				continue
-			}
-			if i > textStart {
-				pieces = append(pieces, stringPiece{token.start + textStart, token.start + i, semanticTokenString})
-			}
-			pieces = append(pieces, stringPiece{token.start + i, token.start + i + end + 1, semanticTokenNumber})
-			i += end
-			textStart = i + 1
-		}
-	}
-	if textStart < len(value) {
-		pieces = append(pieces, stringPiece{token.start + textStart, token.end, semanticTokenString})
-	}
-	return pieces
 }
 
 func isOptionPath(option string, index int) bool {

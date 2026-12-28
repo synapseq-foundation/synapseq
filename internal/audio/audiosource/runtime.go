@@ -79,7 +79,7 @@ type Runtime struct {
 	dopplerReady [t.NumberOfChannels]bool
 	dopplerMask  [t.NumberOfChannels]bool
 	periodStart  [][]int
-	schedules    [][]t.ClipSchedule
+	schedules    [][]t.Schedule
 	channelEntry [t.NumberOfChannels]int
 	err          error
 }
@@ -236,12 +236,12 @@ func PrecomputePeriodStart(periods []t.Period, nameToIndex map[string]int, track
 	return out, nil
 }
 
-func precomputeSchedules(periods []t.Period) [][]t.ClipSchedule {
-	out := make([][]t.ClipSchedule, len(periods))
+func precomputeSchedules(periods []t.Period) [][]t.Schedule {
+	out := make([][]t.Schedule, len(periods))
 	for pIdx := range periods {
-		row := make([]t.ClipSchedule, t.NumberOfChannels)
+		row := make([]t.Schedule, t.NumberOfChannels)
 		for ch := range t.NumberOfChannels {
-			row[ch] = periods[pIdx].TrackStart[ch].Clip
+			row[ch] = periods[pIdx].TrackStart[ch].Schedule
 		}
 		out[pIdx] = row
 	}

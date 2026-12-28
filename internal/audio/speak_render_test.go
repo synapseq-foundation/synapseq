@@ -88,15 +88,36 @@ func TestRender_SpeakStartsAtFullLevelAndPlaysOnce(ts *testing.T) {
 	}
 }
 
-func TestRender_SpeakPause(ts *testing.T) {
-	// 0.5 s speech, 1 s pause, 0.5 s speech.
-	out, err := renderSpeak(ts, constantSpeech, []t.Period{speakAt(0, "a {1s} b"), {Time: 3000}})
+func TestRender_SpeakSchedulesAndRestartsPerEntry(ts *testing.T) {
+	// Two speak tracks in one preset: one at the start, one after 1 s that
+	// repeats once after 0.5 s of silence. The preset is entered twice.
+	entry := func(ms int) t.Period {
+		p := speakAt(ms, "a")
+		second := t.Speech{Text: "b"}
+		tr := t.Track{Type: t.TrackSpeak, Speech: second, SourceName: second.Key(), Schedule: t.Schedule{Delay: 1, Repeat: 1, Every: 0.5},
+			Amplitude: t.AmplitudePercentToRaw(100), Waveform: t.WaveformSine}
+		p.TrackStart[1], p.TrackEnd[1] = tr, tr
+		return p
+	}
+	out, err := renderSpeak(ts, constantSpeech, []t.Period{entry(0), entry(3000), {Time: 6000}})
 	if err != nil {
 		ts.Fatal(err)
 	}
+	// Channel levels add up; each utterance is 0.5 s long.
 	frame := func(ms int) int { return out[(ms*8)*2] }
-	if frame(250) == 0 || frame(1000) != 0 || frame(1750) == 0 || frame(2500) != 0 {
-		ts.Fatalf("levels at 250/1000/1750/2500 ms = %d/%d/%d/%d", frame(250), frame(1000), frame(1750), frame(2500))
+	for _, base := range []int{0, 3000} {
+		on := []int{250, 1250, 2250}
+		off := []int{750, 1750, 2750}
+		for _, ms := range on {
+			if frame(base+ms) == 0 {
+				ts.Fatalf("entry at %d ms: silent at %d ms, want speech", base, base+ms)
+			}
+		}
+		for _, ms := range off {
+			if frame(base+ms) != 0 {
+				ts.Fatalf("entry at %d ms: speech at %d ms, want silence", base, base+ms)
+			}
+		}
 	}
 }
 

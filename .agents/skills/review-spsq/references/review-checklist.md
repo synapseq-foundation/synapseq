@@ -233,14 +233,14 @@ Review:
 
 Check:
 
-- text is double-quoted, contains spoken text, and uses only `\"`, `\\`, and `\{` escapes;
-- pause markers are `{Ns}` or `{Nms}` within 50 ms to 60 s, sit between sentences or clauses (each phrase is synthesized separately), and literal braces use `\{`;
+- text is double-quoted, contains spoken text, and uses only `\"` and `\\` escapes; no removed `{2s}`-style pause markers remain;
+- schedule keywords follow the text in the order `delay`, `repeat`, `every` (before `speed`/`voice`), with the same ranges as `clip`; phrases meant to follow each other use separate `speak` tracks whose delays leave room for each phrase;
 - `speed` is `0.5` through `2.0` and precedes `voice`; values below about `0.56` sound the same on macOS;
 - a named `voice` exists on the target platform (`synapseq -voices-list`); voice names differ between macOS, Windows, and Linux (espeak-ng names voices by language, such as "Portuguese (Brazil)"), and Linux needs the `espeak-ng` package;
-- each speech, pauses included, fits inside its period: it starts at the period start, never fades, and is cut at the period end;
-- repeating the same speech in consecutive periods continues one playback rather than repeating the phrase; use different text or a gap period to repeat it;
+- each speech schedule fits inside its period: `delay + (repeat + 1) * phrase length + repeat * every`; speech never fades and is cut at the period end;
+- every timeline entry restarts the speech schedule, including repeated presets used as hold or fade markers; confirm repeated phrases are intended;
 - speech level sits clearly above beats and noise (typically 20 to 40 points higher) without clipping the mix;
-- each track stays within 1,000 spoken characters and 5 minutes of pauses, and the sequence (with `@extends`) within 10,000 distinct spoken characters; split long scripts across presets and periods;
+- each track stays within 1,000 characters, and the sequence (with `@extends`) within 10,000 distinct spoken characters; split long scripts across presets and periods;
 - long scripts add start-up delay because all speech is synthesized before rendering.
 
 ### Clip tracks

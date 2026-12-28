@@ -82,54 +82,23 @@ func TestNewRuntime_RejectsEmptyAudio(ts *testing.T) {
 	}
 }
 
-func TestNewRuntime_SharesSegmentsAcrossUtterances(ts *testing.T) {
-	var calls atomic.Int32
-	synth := func(ctx context.Context, req nativespeech.Request) (*nativespeech.PCM, error) {
-		calls.Add(1)
-		return fakePCM(ctx, req)
-	}
-	rt, err := NewRuntime(context.Background(), speakPeriods("a {1s} b", "b {2s} a", "c"), 44100, synth)
-	if err != nil {
-		ts.Fatal(err)
-	}
-	defer rt.Close()
-	if calls.Load() != 3 {
-		ts.Fatalf("synthesized %d segments, want 3 (a, b, c)", calls.Load())
-	}
-}
-
-func TestAssemble_InsertsExactPauses(ts *testing.T) {
-	speech := t.Speech{Text: "{250ms}one {1.5s} two"}
-	one := &nativespeech.PCM{SampleRate: 1000, Channels: 1, Samples: []int16{1, 1}}
-	two := &nativespeech.PCM{SampleRate: 1000, Channels: 2, Samples: []int16{2, 3}}
+func TestAssemble_ConvertsToStereoWAV(ts *testing.T) {
+	speech := t.Speech{Text: " one "}
 	segments := map[nativespeech.Request]*nativespeech.PCM{
-		segmentRequest(speech, "one"): one,
-		segmentRequest(speech, "two"): two,
+		speechRequest(speech): {SampleRate: 1000, Channels: 1, Samples: []int16{1, 2}},
 	}
 	wav, err := assemble(speech, segments)
 	if err != nil {
 		ts.Fatal(err)
 	}
-	frames := (len(wav) - 44) / 4
-	if want := 250 + 2 + 1500 + 1; frames != want {
-		ts.Fatalf("frames = %d, want %d", frames, want)
+	if frames := (len(wav) - 44) / 4; frames != 2 {
+		ts.Fatalf("frames = %d, want 2", frames)
 	}
 	sample := func(frame, ch int) int16 {
 		off := 44 + frame*4 + ch*2
 		return int16(uint16(wav[off]) | uint16(wav[off+1])<<8)
 	}
-	if sample(249, 0) != 0 || sample(250, 0) != 1 || sample(251, 1) != 1 || sample(252, 0) != 0 || sample(1751, 1) != 0 || sample(1752, 0) != 2 || sample(1752, 1) != 3 {
-		ts.Fatal("segments or pauses are misplaced")
-	}
-}
-
-func TestAssemble_RejectsMixedSampleRates(ts *testing.T) {
-	speech := t.Speech{Text: "one {1s} two"}
-	segments := map[nativespeech.Request]*nativespeech.PCM{
-		segmentRequest(speech, "one"): {SampleRate: 1000, Channels: 1, Samples: []int16{1}},
-		segmentRequest(speech, "two"): {SampleRate: 2000, Channels: 1, Samples: []int16{1}},
-	}
-	if _, err := assemble(speech, segments); err == nil {
-		ts.Fatal("mixed sample rates must fail")
+	if sample(0, 0) != 1 || sample(0, 1) != 1 || sample(1, 0) != 2 || sample(1, 1) != 2 {
+		ts.Fatal("mono samples must be copied to both channels")
 	}
 }

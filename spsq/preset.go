@@ -63,39 +63,40 @@ func (p *Preset) Clip(name string) *Preset {
 	})
 }
 
-// Delay sets the seconds the last clip track waits after its period starts.
+// Delay sets the seconds the last clip or speak track waits after its period starts.
 func (p *Preset) Delay(seconds float64) *Preset {
-	if track := p.clipTrack(); track != nil {
-		track.Clip.Delay = seconds
+	if track := p.scheduledTrack(); track != nil {
+		track.Schedule.Delay = seconds
 	}
 	return p
 }
 
-// Repeat sets how many extra times the last clip track plays.
+// Repeat sets how many extra times the last clip or speak track plays.
 func (p *Preset) Repeat(count int) *Preset {
-	if track := p.clipTrack(); track != nil {
-		track.Clip.Repeat = count
+	if track := p.scheduledTrack(); track != nil {
+		track.Schedule.Repeat = count
 	}
 	return p
 }
 
-// Every sets the seconds of silence after each play of the last clip track
-// before it repeats.
+// Every sets the seconds of silence after each play of the last clip or speak
+// track before it repeats.
 func (p *Preset) Every(seconds float64) *Preset {
-	if track := p.clipTrack(); track != nil {
-		track.Clip.Every = seconds
+	if track := p.scheduledTrack(); track != nil {
+		track.Schedule.Every = seconds
 	}
 	return p
 }
 
-func (p *Preset) clipTrack() *t.Track {
-	if track := p.lastTrack(); track != nil && track.Type == t.TrackClip {
+func (p *Preset) scheduledTrack() *t.Track {
+	if track := p.lastTrack(); track != nil && (track.Type == t.TrackClip || track.Type == t.TrackSpeak) {
 		return track
 	}
 	return nil
 }
 
-// Speak adds a text-to-speech track.
+// Speak adds a text-to-speech track that plays once at its period start. Use
+// Delay, Repeat and Every to schedule it.
 func (p *Preset) Speak(text string) *Preset {
 	return p.addTrack(t.Track{
 		Type:     t.TrackSpeak,

@@ -43,7 +43,7 @@ func TestLoadTextSequence_ClipPrefersMP3ThenWAV(ts *testing.T) {
 		if result.Options.Clip["bell"] != want {
 			ts.Fatalf("clip path = %q, want %q", result.Options.Clip["bell"], want)
 		}
-		if got := result.Periods[0].TrackStart[0].Clip; got != (t.ClipSchedule{Delay: 1, Repeat: 2, Every: 3}) {
+		if got := result.Periods[0].TrackStart[0].Schedule; got != (t.Schedule{Delay: 1, Repeat: 2, Every: 3}) {
 			ts.Fatalf("clip schedule = %+v", got)
 		}
 	}
@@ -70,7 +70,7 @@ func TestLoadTextSequence_ClipFromExtends(ts *testing.T) {
 	if result.Options.Clip["bell"] != filepath.Join(dir, "audio", "bell.wav") {
 		ts.Fatalf("clip path = %q", result.Options.Clip["bell"])
 	}
-	if got := result.Periods[0].TrackStart[0]; got.Type != t.TrackClip || got.Clip.Repeat != 1 {
+	if got := result.Periods[0].TrackStart[0]; got.Type != t.TrackClip || got.Schedule.Repeat != 1 {
 		ts.Fatalf("track = %+v", got)
 	}
 }
