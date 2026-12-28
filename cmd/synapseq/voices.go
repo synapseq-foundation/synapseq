@@ -18,7 +18,7 @@ import (
 // runVoicesList prints the voices usable with speak tracks.
 func runVoicesList(out io.Writer) error {
 	if !nativespeech.Supported() {
-		return diag.Validation("speak tracks and -voices-list are only available on macOS and Windows")
+		return diag.Validation("no speech engine is available: speak tracks need macOS, Windows, or Linux with espeak-ng installed")
 	}
 	voices, err := nativespeech.Voices()
 	if err != nil {

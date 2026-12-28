@@ -60,7 +60,7 @@ func TestNewRuntime_PropagatesErrors(ts *testing.T) {
 		err  error
 		want string
 	}{
-		{nativespeech.ErrUnsupported, "only available on macOS and Windows"},
+		{nativespeech.ErrUnsupported, "on Linux install espeak-ng"},
 		{&nativespeech.VoiceNotFoundError{Name: "x"}, "is not installed"},
 		{errors.New("boom"), "synthesis failed: boom"},
 	}

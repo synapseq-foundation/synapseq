@@ -209,7 +209,7 @@ func speechError(speech t.Speech, err error) error {
 	label := t.QuoteSpeechText(speech.ShortText())
 	switch {
 	case errors.Is(err, nativespeech.ErrUnsupported):
-		return fmt.Errorf("speak %s: text-to-speech is only available on macOS and Windows", label)
+		return fmt.Errorf("speak %s: no speech engine is available (macOS and Windows have one; on Linux install espeak-ng): %w", label, err)
 	case errors.Is(err, nativespeech.ErrVoiceNotFound):
 		return fmt.Errorf("speak %s: voice %q is not installed (run synapseq -voices-list): %w", label, speech.Voice, err)
 	case errors.Is(err, nativespeech.ErrMainNotRunning):

@@ -18,10 +18,13 @@ backend is reached directly through its native API.
 	Platform           Engine                                  Binding
 	macOS              AVFoundation (AVSpeechSynthesizer)       purego + Objective-C runtime
 	Windows            SAPI 5 (ISpVoice)                        COM via golang.org/x/sys/windows
-	Linux and others   none                                     functions return ErrUnsupported
+	Linux              espeak-ng (libespeak-ng.so.1)            purego dlopen, loaded at run time
+	others             none                                     functions return ErrUnsupported
 
-Use [Supported] to check at run time whether the current platform has a
-backend. All targets cross-compile with CGO_ENABLED=0.
+Use [Supported] to check at run time whether a speech engine is available;
+on Linux it reports whether libespeak-ng can be loaded (package espeak-ng),
+and without it [Voices] and [Synthesize] return [ErrUnsupported]. All
+targets cross-compile with CGO_ENABLED=0.
 
 # The main thread on macOS
 
@@ -63,6 +66,11 @@ voices report enhanced or premium quality when installed. On Windows only
 SAPI desktop voices are listed, such as "Microsoft Zira Desktop"; they report
 their gender and always [QualityDefault].
 
+On Linux espeak-ng voices are named by language, such as "Portuguese
+(Brazil)" with ID "roa/pt-BR". An empty [Request.Voice] selects the voice of
+the locale in LC_ALL, LC_MESSAGES or LANG, falling back to English. The
+voices sound synthetic compared with macOS and Windows.
+
 # Voice controls
 
 A [Request] has these optional controls. Zero values select the defaults, so
@@ -84,6 +92,8 @@ but not identical across platforms:
     drops the voice by about two semitones.
   - Windows maps Speed and Pitch to SAPI's -10..10 scales, where the pitch
     range spans about one octave each way.
+  - Linux maps Speed to espeak-ng words per minute (175 × Speed) and Pitch to
+    its 0..100 base pitch, spanning about one octave each way.
 
 Silence is added by the package itself and is exact on every platform.
 [Request.Text] is always spoken literally; markup such as SSML is not
@@ -92,15 +102,16 @@ interpreted.
 # Output
 
 [Synthesize] returns a [PCM] value with the engine's native sample rate and
-channel count (today 22050 Hz mono on both backends); [PCM.Duration] reports
+channel count (today 22050 Hz mono on every backend); [PCM.Duration] reports
 its length. Callers that need another format resample or remix the samples
 themselves. A backend that finishes without audio is reported as
 [ErrNoAudio]; silence is never returned as success.
 
 # Concurrency and cancellation
 
-[Synthesize] is safe for concurrent use. Each call uses its own engine
-instance and stops early when its context is canceled, returning the
-context's error.
+[Synthesize] is safe for concurrent use and stops early when its context is
+canceled, returning the context's error. macOS and Windows use one engine
+instance per call; espeak-ng has a single global engine, so calls on Linux
+run one at a time.
 */
 package nativespeech

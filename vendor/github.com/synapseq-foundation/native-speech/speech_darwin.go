@@ -16,7 +16,7 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-const supported = true
+func supported() bool { return true }
 
 const (
 	avAudioPCMFormatFloat32   = 1

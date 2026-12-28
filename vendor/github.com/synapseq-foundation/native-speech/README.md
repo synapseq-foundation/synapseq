@@ -1,12 +1,12 @@
 # native-speech
 
-Text-to-speech to in-memory PCM for Go, using the operating system's own voices. No cgo, no external processes, no temporary files.
+[![Go Reference](https://pkg.go.dev/badge/github.com/synapseq-foundation/native-speech.svg)](https://pkg.go.dev/github.com/synapseq-foundation/native-speech)
+[![Version](https://img.shields.io/github/v/tag/synapseq-foundation/native-speech?sort=semver)](https://github.com/synapseq-foundation/native-speech/tags)
+![macOS](https://img.shields.io/badge/macOS-supported-000000?logo=apple&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-supported-0078D4?logo=windows&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-espeak--ng-FCC624?logo=linux&logoColor=black)
 
-| Platform | Engine |
-|----------|--------|
-| macOS | AVFoundation (`AVSpeechSynthesizer`) |
-| Windows | SAPI 5 |
-| Linux and others | not supported (`ErrUnsupported`) |
+Text-to-speech to in-memory PCM for Go, using the operating system's own voices. No cgo, no external processes, no temporary files.
 
 ## Install
 
@@ -81,8 +81,9 @@ func run() {
   | `Volume` | (0, 1] | 1.0 |
   | `LeadingSilence` / `TrailingSilence` | ≥ 0 | 0 |
 
-- **Platform differences:** macOS cannot speak slower than about 0.56× and lowers pitch only slightly (0.5 ≈ −2 semitones); raising pitch follows the multiplier. Windows maps speed and pitch to SAPI's −10..10 scales. Silence is exact everywhere.
+- **Platform differences:** macOS cannot speak slower than about 0.56× and lowers pitch only slightly (0.5 ≈ −2 semitones); raising pitch follows the multiplier. Windows maps speed and pitch to SAPI's −10..10 scales; Linux maps them to espeak-ng's words per minute and 0..100 pitch. Silence is exact everywhere.
 - **Voices** report `Language`, `Gender` and `Quality` (default / enhanced / premium on macOS). Windows lists SAPI desktop voices (e.g. "Microsoft Zira Desktop").
+- **Linux** uses espeak-ng, loaded at run time from `libespeak-ng.so.1`; install it with `apt install espeak-ng` (or your distribution's package). Without it, `Supported()` is false and calls return `ErrUnsupported`. Voices are named by language (e.g. "Portuguese (Brazil)", ID `roa/pt-BR`); an empty voice follows the locale (`LC_ALL`, `LC_MESSAGES`, `LANG`). espeak-ng sounds synthetic and runs one synthesis at a time.
 - **Text is spoken literally;** SSML or other markup is not interpreted.
 
 ## License

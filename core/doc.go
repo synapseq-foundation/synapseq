@@ -170,7 +170,8 @@ external encoder finalization.
 # Speak tracks
 
 Sequences with speak tracks synthesize speech with the operating system before
-rendering (macOS and Windows only). On macOS the engine needs the process main
+rendering: AVSpeechSynthesizer on macOS, SAPI 5 on Windows, and espeak-ng on
+Linux (package espeak-ng). On macOS the engine needs the process main
 thread, so wrap the program's main function:
 
 	func main() { nativespeech.Main(run) }

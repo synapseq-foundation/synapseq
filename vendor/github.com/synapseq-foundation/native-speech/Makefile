@@ -14,13 +14,19 @@ LEAD      ?= 0s
 TRAIL     ?= 0s
 OUT       ?= $(BIN_DIR)/speechdemo.wav
 
-.PHONY: all test race vet cross demo demo-voices demo-run fmt tidy clean
+.PHONY: all test test-linux race vet cross demo demo-voices demo-run fmt tidy clean
 
 all: vet test cross
 
-# Unit tests everywhere; integration tests run on macOS and Windows
+# Unit tests everywhere; integration tests run on macOS, Windows and Linux with espeak-ng
 test:
 	go test -count=1 ./...
+
+# Run the tests on Linux (native arch) with espeak-ng, with and without cgo
+test-linux:
+	docker run --rm -v "$(CURDIR)":/src -w /src golang:1.27-bookworm sh -c '\
+		apt-get update -qq && apt-get install -y -qq --no-install-recommends libespeak-ng1 espeak-ng-data >/dev/null && \
+		CGO_ENABLED=0 go test -count=1 ./... && CGO_ENABLED=1 go test -race -count=1 ./...'
 
 race:
 	go test -race -count=1 ./...

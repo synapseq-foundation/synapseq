@@ -20,7 +20,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const supported = true
+func supported() bool { return true }
 
 // SAPI 5 output format: 16-bit mono PCM at 22.05 kHz, the native rate of
 // the stock desktop voices. SAPI converts other voices to it.
