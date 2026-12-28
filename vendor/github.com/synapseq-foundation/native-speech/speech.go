@@ -123,9 +123,10 @@ const (
 	MaxPitch = 2.0
 )
 
-// Supported reports whether the current platform has a speech backend.
+// Supported reports whether a speech engine is available. On Linux it
+// reports whether libespeak-ng can be loaded.
 func Supported() bool {
-	return supported
+	return supported()
 }
 
 // Main runs fn and, on platforms whose speech engine needs the process main

@@ -59,3 +59,20 @@ func sapiPitch(pitch float64) int32 {
 func sapiVolume(volume float64) uint16 {
 	return uint16(max(1, min(100, math.Round(volume*100))))
 }
+
+// espeakRate converts a speed multiplier to espeak-ng words per minute
+// (default 175, accepted 80..450).
+func espeakRate(speed float64) int32 {
+	return int32(max(80, min(450, math.Round(175*speed))))
+}
+
+// espeakPitch converts a pitch multiplier to the espeak-ng base pitch
+// (0..100, default 50), spanning one octave each way.
+func espeakPitch(pitch float64) int32 {
+	return int32(max(0, min(100, math.Round(50+50*math.Log2(pitch)))))
+}
+
+// espeakVolume converts a volume in (0, 1] to espeak-ng amplitude (1..100).
+func espeakVolume(volume float64) int32 {
+	return int32(max(1, min(100, math.Round(volume*100))))
+}

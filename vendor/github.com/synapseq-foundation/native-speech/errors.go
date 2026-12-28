@@ -10,7 +10,8 @@ import (
 )
 
 var (
-	// ErrUnsupported is returned on platforms without a speech backend.
+	// ErrUnsupported is returned when no speech engine is available: on
+	// platforms without a backend, or on Linux without libespeak-ng.
 	ErrUnsupported = errors.New("nativespeech: text-to-speech is not supported on this platform")
 	// ErrVoiceNotFound is matched by errors.Is when the requested voice is not installed.
 	ErrVoiceNotFound = errors.New("nativespeech: voice not found")

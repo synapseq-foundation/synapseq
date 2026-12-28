@@ -2,13 +2,13 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//go:build !darwin && !windows
+//go:build !darwin && !windows && !linux
 
 package nativespeech
 
 import "context"
 
-const supported = false
+func supported() bool { return false }
 
 func voices() ([]Voice, error) {
 	return nil, ErrUnsupported

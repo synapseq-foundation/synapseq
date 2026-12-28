@@ -33,7 +33,7 @@ Extract these requirements from the request:
 - preferred method: pure tone, binaural, monaural, box (Harmonic Box X), isochronic, noise, ambiance, music, spoken guidance (`speak`), or a combination;
 - headphone availability when considering binaural beats;
 - available local paths or URLs for ambiance and music;
-- for spoken guidance: the script text, language, target platform (macOS or Windows; Linux cannot render `speak`), and preferred voice;
+- for spoken guidance: the script text, language, target platform (macOS, Windows, or Linux with espeak-ng, whose voices sound synthetic), and preferred voice;
 - desired output path;
 - any existing `.spsq` supplied as a read-only design or content reference.
 

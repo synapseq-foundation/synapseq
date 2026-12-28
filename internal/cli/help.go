@@ -179,7 +179,7 @@ func commonHelpOptions() []helpOption {
 		{FlagText: "-no-color", ColumnWidth: 19, Description: "Disable ANSI colors in CLI output"},
 		{FlagText: "-version", ColumnWidth: 19, Description: "Show version information"},
 		{FlagText: "-doctor", ColumnWidth: 19, Description: "Run the doctor check for tool dependencies"},
-		{FlagText: "-voices-list", ColumnWidth: 19, Description: "List installed voices for speak tracks (macOS and Windows)"},
+		{FlagText: "-voices-list", ColumnWidth: 19, Description: "List installed voices for speak tracks"},
 		{FlagText: "-completion-bash", ColumnWidth: 19, Description: "Generate bash completion script"},
 		{FlagText: "-completion-zsh", ColumnWidth: 19, Description: "Generate zsh completion script"},
 		{FlagText: "-help", ColumnWidth: 19, Description: "Show this help message"},

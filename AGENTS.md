@@ -76,6 +76,7 @@ These rules must be preserved when making changes:
 - Loaded external assets are cached for the render. Ambiance loops; music has finite playback.
 - Remote source failures, including non-2xx HTTP responses, invalid MIME types, decode failures, and later read failures, must propagate as render errors. Never silently replace a failed source with silence.
 - Keep source loading in `internal/resource` and external-audio decoding/playback in `internal/audio/audiosource`.
+- `speak` uses native-speech: AVSpeechSynthesizer on macOS, SAPI 5 on Windows, espeak-ng on Linux (loaded at run time; missing library is a render error).
 - `speak` is the exception to lazy loading: `internal/audio/speak` synthesizes every reachable utterance before the first sample so playback stays real-time. Synthesis failures, unsupported platforms, and missing voices are render errors.
 - Speech never transitions: it starts at full level on its period start and stops at the period end (`internal/timeline`).
 - macOS speech needs the process main thread: `cmd/synapseq` runs inside `nativespeech.Main`. Go programs that render `speak` through `core` must do the same.
