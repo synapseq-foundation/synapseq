@@ -80,7 +80,7 @@ you want progress output from later operations such as WAV, MP3, or Stream:
 # Builder Flow
 
 Typical builder usage follows the .spsq document shape:
-  - add sequence options such as sample rate, volume, ambiance, or music;
+  - add sequence options such as sample rate, volume, ambiance, music, or clips;
   - create presets and add tracks with track modifiers;
   - add timeline entries that select presets or silence at specific times;
   - call Load to validate and load the generated .spsq content.
@@ -96,6 +96,38 @@ Amplitude can be chained:
 
 Amplitude accepts one percentage for matching channels or explicit left/right
 percentages with `.Amplitude(left, right)`.
+
+# Speech and Clips
+
+Speak adds a text-to-speech track, and Clip adds a short audio file declared
+with Builder.Clip. Both play inside their period and never through a
+transition. Delay, Repeat, and Every schedule the last speak or clip track:
+wait Delay seconds after the period starts, play, then play Repeat more times
+with Every seconds of silence after each play. Every timeline entry restarts
+the schedule. Use one Speak call per phrase:
+
+	builder.Clip("bell", "sounds/bell") // .mp3 first, then .wav; up to 10 MB
+
+	relax := builder.NewPreset("relax")
+	relax.Clip("bell").Delay(1).Repeat(2).Every(10).Amplitude(30)
+	relax.Speak("Close your eyes.").Voice("Samantha").Amplitude(60)
+	relax.Speak("Breathe in slowly.").Delay(8).Repeat(2).Every(6).SpeechSpeed(0.9).Amplitude(60)
+
+SpeakConfig on a preset applies voice post-processing to the last speak track.
+Use a built-in config (soft, warm, calm, deep; none is the default) or register
+one with Builder.SpeakConfig, whose values follow the @speak option: warmth,
+softness, deesser, pitch, compression, fade, and normalize:
+
+	builder.SpeakConfig("gentle", 30, 45, 20, -1, 25, 0.8, true)
+
+	relax.Speak("Let go.").SpeakConfig("calm").Amplitude(60)
+	relax.Speak("Rest.").SpeakConfig("gentle").Amplitude(60)
+
+The call order of the schedule and speech modifiers does not matter; the
+generated .spsq always uses the accepted order. An Every above zero needs a
+Repeat of at least one, which Load reports. All speech is synthesized before
+rendering, and a program that renders speech on macOS must run inside
+nativespeech.Main, as documented in the core package.
 
 Builder methods return the same Builder so calls can be chained. Methods that
 modify the last track or timeline entry are no-ops when there is no matching

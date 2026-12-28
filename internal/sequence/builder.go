@@ -125,6 +125,13 @@ func (b *sequenceBuilder) handleTrack(lineNumber int, lineText string, ctx *pars
 	if err := validateSpaceReference(decl.Space, decl.SpaceSpan, b.rawOptions.Spaces); err != nil {
 		return withSource(err, b.sourceFile, lineNumber, lineText)
 	}
+	if decl.Type == t.TrackSpeak {
+		config, err := resolveSpeechConfig(decl.Speech.Config.Name, decl.SpeechConfigSpan, b.rawOptions.SpeakConfigs)
+		if err != nil {
+			return withSource(err, b.sourceFile, lineNumber, lineText)
+		}
+		decl.Speech.Config = config
+	}
 
 	track, err := buildTrackFromDeclaration(b.sourceFile, lineNumber, lineText, decl)
 	if err != nil {

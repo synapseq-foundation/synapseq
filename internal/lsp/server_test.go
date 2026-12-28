@@ -292,7 +292,11 @@ func TestSpeakCompletion(t *testing.T) {
 		want   []string
 	}{
 		{`  `, nil},
-		{`  speak `, []string{`""`}},
+		{`  speak `, []string{types.KeywordConfig, `""`}},
+		{`  speak config `, []string{"none", "soft", "warm", "calm", "deep"}},
+		{`  speak config calm `, []string{`""`}},
+		{`  speak config calm "Relax." `, []string{types.KeywordDelay, types.KeywordRepeat, types.KeywordEvery, types.KeywordSpeed, types.KeywordVoice, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  speak config calm "Relax." speed 1 `, []string{types.KeywordVoice, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
 		{`  speak "Relax `, []string{}},
 		{`  speak "Relax." `, []string{types.KeywordDelay, types.KeywordRepeat, types.KeywordEvery, types.KeywordSpeed, types.KeywordVoice, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
 		{`  speak "Relax." delay `, []string{}},
@@ -399,5 +403,68 @@ func TestClipCompletion(t *testing.T) {
 	}
 	if got := collectSymbols("@clip bell sounds/bell\n").clips; !slices.Equal(got, []string{"bell"}) {
 		t.Fatalf("collected clips = %v, want [bell]", got)
+	}
+}
+
+func TestSpeakConfigCompletionAndTokens(t *testing.T) {
+	text := "@speak gentle 30 45 20 -1 25 0.8 1\n\nrelax\n  speak config "
+	items := complete(text, protocol.Position{Line: 3, Character: uint32(len("  speak config "))})
+	labels := make([]string, 0, len(items))
+	for _, item := range items {
+		labels = append(labels, item.Label)
+	}
+	if !slices.Equal(labels, []string{"none", "soft", "warm", "calm", "deep", "gentle"}) {
+		t.Fatalf("config completion = %v", labels)
+	}
+	if !slices.Contains(completionValues("@", symbols{}), types.KeywordOption+types.KeywordOptionSpeak) {
+		t.Fatal("expected @speak option completion")
+	}
+
+	tokens := semanticTokens("@speak gentle 30 45 20 -1 25 0.8 1\ncalm\n  speak config calm \"A\" amplitude 5\n  speak config gentle \"B\" amplitude 5")
+	want := []uint32{
+		semanticTokenKeyword, semanticTokenVariable, semanticTokenNumber, semanticTokenNumber, semanticTokenNumber, semanticTokenNumber, semanticTokenNumber, semanticTokenNumber, semanticTokenNumber,
+		semanticTokenVariable,
+		semanticTokenKeyword, semanticTokenParameter, semanticTokenKeyword, semanticTokenString, semanticTokenParameter, semanticTokenNumber,
+		semanticTokenKeyword, semanticTokenParameter, semanticTokenVariable, semanticTokenString, semanticTokenParameter, semanticTokenNumber,
+	}
+	if len(tokens) != len(want) {
+		t.Fatalf("got %d tokens, want %d: %#v", len(tokens), len(want), tokens)
+	}
+	for i, tokenType := range want {
+		if tokens[i].tokenType != tokenType {
+			t.Fatalf("token %d type = %d, want %d (%#v)", i, tokens[i].tokenType, tokenType, tokens)
+		}
+	}
+}
+
+func TestSpeakConfigSyntaxDiagnostics(t *testing.T) {
+	valid := []string{
+		"@speak gentle 30 45 20 -1.5 25 0.8 1",
+		"  speak config calm \"Relax.\" amplitude 60",
+		"  speak config gentle \"Relax.\" delay 2 speed 0.9 amplitude 60",
+	}
+	for _, line := range valid {
+		if diagnostics := syntaxDiagnostics(line); len(diagnostics) != 0 {
+			t.Fatalf("valid line %q rejected: %v", line, diagnostics)
+		}
+	}
+	invalid := []string{
+		"@speak calm 0 0 0 0 0 0 0",
+		"@speak gentle 0 0 0 0 0 0",
+		"@speak gentle 0 0 0 9 0 0 0",
+		"@speak gentle 0 0 0 0 0 0 2",
+		"  speak config",
+		"  speak \"Relax.\" config calm amplitude 60",
+	}
+	for _, line := range invalid {
+		if diagnostics := syntaxDiagnostics(line); len(diagnostics) != 1 {
+			t.Fatalf("invalid line %q diagnostics = %v, want one", line, diagnostics)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "speak.spsq")
+	unknown := "relax\n  speak config calmm \"Relax.\" amplitude 60\n00:00:00 relax\n00:01:00 relax\n"
+	diagnostics := validateDocument(document{uri: uri.File(path), text: unknown})
+	if len(diagnostics) != 1 || !strings.Contains(fmt.Sprint(diagnostics[0].Message), `unknown speak config "calmm"`) || diagnostics[0].Range.Start.Character != 15 {
+		t.Fatalf("diagnostics = %+v, want unknown speak config at column 15", diagnostics)
 	}
 }

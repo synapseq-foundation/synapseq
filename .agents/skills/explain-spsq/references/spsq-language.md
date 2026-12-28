@@ -50,6 +50,7 @@ Supported top-level forms include:
 @waveform softpulse 0 0 20 60 100 60 20 0
 @transition soft-land 0 2 12 42 78 96 100
 @space drift -100 0 0 100 100 0 0 -100
+@speak gentle 30 45 20 -1 25 0.8 1
 @extends presets/base
 ```
 
@@ -192,11 +193,15 @@ A clip is period-bound like `speak`: it never fades in or out through a transiti
   speak "Say \"om\"." voice Samantha amplitude 55
   speak "Inhale slowly." delay 8 speed 0.9 amplitude 60
   speak "Now exhale." delay 12 repeat 3 every 6 amplitude 60
+  speak config calm "Let go of the day." amplitude 60
+  speak config gentle "Rest here." delay 20 voice Samantha amplitude 55
 ```
 
 `speak` speaks quoted text with the operating system's voice (AVSpeechSynthesizer on macOS, SAPI 5 on Windows, espeak-ng on Linux; a machine without an engine renders an error). Text uses double quotes with only the `\"` and `\\` escapes and must contain spoken text. Optional `speed` (`0.5` to `2.0`, default `1.0`; macOS bottoms out near `0.56`) comes before optional `voice`, which takes a voice ID or name, quoted when it contains spaces; omit it for the system default. `synapseq -voices-list` lists installed voices. Effects, `space`, amplitude, and overrides follow `music`; there is no `tone` override.
 
 Schedule each phrase with `delay S`, `repeat N`, and `every S`, written right after the text and before `speed`/`voice`, with the same meaning and ranges as on `clip`: wait `delay` seconds after the period starts, speak, then speak `repeat` more times with `every` seconds of silence after each. Put each phrase in its own `speak` track with its own `delay`. Inline pause markers such as `{2s}` were removed and are a validation error; any other `{` is plain text. Limits: at most 1,000 characters per `speak` track (accented letters count as one) and at most 10,000 distinct characters per sequence, including `@extends` (the same text with the same voice and speed counts once). Exceeding a limit is a validation error.
+
+Post-process the voice with `config NAME`, written right after `speak` and before the text: `speak config calm "Let go." amplitude 60`. It is optional and defaults to `none` (unprocessed). Built-ins, with values in `@speak` order: `soft` (20 40 30 0 20 0.3 1, light polish), `warm` (50 30 30 0 30 0.3 1, fuller low mids), `calm` (40 50 40 -1 40 0.5 1, softer and slightly lower, the usual meditation choice), and `deep` (60 50 40 -2 40 0.5 1, darkest and lowest). `@speak NAME WARMTH SOFTNESS DEESSER PITCH COMPRESSION FADE NORMALIZE` declares a custom config with exactly seven positional values: warmth, softness, deesser, and compression `0` to `100`; pitch `-6` to `6` semitones with duration preserved; fade `0` to `5` seconds of fade-in and fade-out on each phrase; normalize `0` or `1` (peak to about -1 dBFS). Custom names cannot reuse a built-in name or `none` in any letter case and must be unique across the sequence and its `.spsc` imports; an unknown name is a validation error. The same text with a different config is synthesized and counted separately.
 
 Speech never fades: it starts at full level on its period start (after its `delay`), stops at its period end, and neighbouring tracks crossfade on their own side of the boundary. A phrase cut by the period end is cut mid-word and remaining plays are skipped. Every timeline entry restarts the schedule, even when the same preset continues, so a preset repeated as a hold or fade marker speaks again.
 
@@ -299,6 +304,7 @@ Common invalid conditions include:
 - a resource path with an extension, absolute root, backslash, or `..`;
 - out-of-range values or too many steps for the interval;
 - `space` placed after `amplitude` or before `effect`, missing `speed`, or naming an undeclared path;
+- `config` written after the speak text, an undeclared speak config, or an `@speak` without exactly seven in-range values or named after a built-in or `none`;
 - an `@space` with an odd number of values, a value outside `-100..100`, or a built-in name.
 
 When explaining invalid input, preserve the difference between intended meaning and accepted behavior. State what the line appears intended to mean, why SynapSeq rejects it, and what consequence that has. Leave creation of a corrected copy to `$create-spsq`; the original remains read-only.

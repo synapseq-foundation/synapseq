@@ -254,7 +254,11 @@ func (tr *Track) String() string {
 		}
 		return fmt.Sprintf("%s %s %s %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), source, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 	case TrackSpeak:
-		source := fmt.Sprintf("%s %s%s %s %s", KeywordSpeak, QuoteSpeechText(tr.Speech.Text), tr.Schedule.String(), KeywordSpeed, strconv.FormatFloat(tr.Speech.EffectiveSpeed(), 'f', 2, 64))
+		config := ""
+		if tr.Speech.Config.Name != "" {
+			config = fmt.Sprintf(" %s %s", KeywordConfig, tr.Speech.Config.Name)
+		}
+		source := fmt.Sprintf("%s%s %s%s %s %s", KeywordSpeak, config, QuoteSpeechText(tr.Speech.Text), tr.Schedule.String(), KeywordSpeed, strconv.FormatFloat(tr.Speech.EffectiveSpeed(), 'f', 2, 64))
 		if tr.Speech.Voice != "" {
 			source += fmt.Sprintf(" %s %s", KeywordVoice, QuoteSpeechText(tr.Speech.Voice))
 		}

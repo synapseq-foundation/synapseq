@@ -26,6 +26,7 @@ option-line          = "@samplerate" integer
                      | "@waveform" name waveform-point waveform-point { waveform-point }
                      | "@transition" name transition-point transition-point { transition-point }
                      | "@space" name space-point space-point { space-point }
+                     | "@speak" name float float float float float float ("0" | "1")  (* warmth softness deesser pitch compression fade normalize *)
                      | "@extends" path-or-url ;
 
 preset-line          = name
@@ -60,7 +61,7 @@ music-tail           = track-end
                      | "effect" music-effect float "intensity" float track-end ;
 
 clip-track           = [waveform-prefix] "clip" name schedule music-tail ;
-speak-track          = [waveform-prefix] "speak" quoted-string schedule ["speed" float] ["voice" (quoted-string | word)] music-tail ;
+speak-track          = [waveform-prefix] "speak" ["config" name] quoted-string schedule ["speed" float] ["voice" (quoted-string | word)] music-tail ;
 schedule             = ["delay" float] ["repeat" integer] ["every" float] ;  (* delay/every 0 through 3600 s; repeat 0 through 1000 *)
 
 track-end            = [space-spec] "amplitude" amplitude-value ;
@@ -166,7 +167,7 @@ Between periods of the same track, `space` ramps like `waveform`, following the 
 
 ## Speak
 
-`speak "TEXT" [delay S] [repeat N] [every S] [speed N] [voice NAME] [effect ...] [space ...] amplitude ...` speaks text with the operating system's voice: AVSpeechSynthesizer on macOS, SAPI 5 on Windows, and espeak-ng on Linux (install the `espeak-ng` package; its voices sound synthetic and are named by language, such as `"Portuguese (Brazil)"`, and without `voice` it follows the system locale). Text goes in double quotes, accepts only the `\"` and `\\` escapes, and must contain spoken text. `speed` is a multiplier from `0.5` to `2.0` (default `1.0`); macOS cannot speak slower than about `0.56`. `voice` takes a voice ID or name, quoted when it has spaces (`voice "Ava (Premium)"`); without it the system default voice is used. `synapseq -voices-list` lists the installed voices. Effects, space, amplitude and overrides work as on `music`, and `speak` takes no `tone` override.
+`speak [config NAME] "TEXT" [delay S] [repeat N] [every S] [speed N] [voice NAME] [effect ...] [space ...] amplitude ...` speaks text with the operating system's voice: AVSpeechSynthesizer on macOS, SAPI 5 on Windows, and espeak-ng on Linux (install the `espeak-ng` package; its voices sound synthetic and are named by language, such as `"Portuguese (Brazil)"`, and without `voice` it follows the system locale). Text goes in double quotes, accepts only the `\"` and `\\` escapes, and must contain spoken text. `speed` is a multiplier from `0.5` to `2.0` (default `1.0`); macOS cannot speak slower than about `0.56`. `voice` takes a voice ID or name, quoted when it has spaces (`voice "Ava (Premium)"`); without it the system default voice is used. `synapseq -voices-list` lists the installed voices. Effects, space, amplitude and overrides work as on `music`, and `speak` takes no `tone` override.
 
 `delay`, `repeat` and `every` schedule the speech exactly as on `clip`: it waits `delay` seconds after its period starts, speaks the text, then speaks it `repeat` more times, waiting `every` seconds of silence after each one. They come right after the text, in that order, with the same ranges. For several phrases at different times, write one `speak` track per phrase:
 
@@ -177,11 +178,33 @@ relax
   speak "Now exhale." delay 12 repeat 3 every 6 amplitude 60
 ```
 
+`config NAME`, written right after `speak`, post-processes the synthesized voice, for example to soften it for meditation. It is optional and defaults to `none` (no processing). The built-in configs are `soft`, `warm`, `calm`, and `deep`; `@speak NAME WARMTH SOFTNESS DEESSER PITCH COMPRESSION FADE NORMALIZE` defines a custom one with exactly seven positional values:
+
+| Value | Range | Effect |
+|---|---|---|
+| warmth | 0 to 100 | low-mid boost |
+| softness | 0 to 100 | high-frequency roll-off |
+| deesser | 0 to 100 | reduces harsh sibilance |
+| pitch | -6 to 6 | pitch shift in semitones, duration preserved |
+| compression | 0 to 100 | evens out loud and quiet syllables |
+| fade | 0 to 5 | fade-in and fade-out in seconds |
+| normalize | 0 or 1 | 1 scales the peak to about -1 dBFS |
+
+Built-in values, in that order: `soft` 20 40 30 0 20 0.3 1, `warm` 50 30 30 0 30 0.3 1, `calm` 40 50 40 -1 40 0.5 1, `deep` 60 50 40 -2 40 0.5 1. Custom names follow the usual name rules, cannot reuse a built-in name or `none` in any letter case, and must be unique across the sequence and its `.spsc` imports. An unknown config name is a validation error.
+
+```
+@speak gentle 30 45 20 -1 25 0.8 1
+
+relax
+  speak config calm "Let go of the day." amplitude 60
+  speak config gentle "Breathe in." delay 8 amplitude 60
+```
+
 The old inline pause markers such as `{2s}` and `{500ms}` were removed: a text that contains one is a validation error asking you to split it into `speak` tracks with `delay`. Any other `{` is ordinary text.
 
 Speech never plays through a transition: it starts at full level on its period start and stops at the end of its period without fading, cutting the current phrase and skipping the plays left; other tracks on the same channel crossfade on their own side of the boundary. Every timeline entry restarts the schedule, even when consecutive periods hold the same speech.
 
-Limits: at most 1,000 characters per `speak` track (accented letters count as one) and at most 10,000 distinct characters per sequence, including `@extends` (the same text with the same voice and speed counts once). Exceeding a limit is a validation error. Each distinct text, voice and speed is synthesized once.
+Limits: at most 1,000 characters per `speak` track (accented letters count as one) and at most 10,000 distinct characters per sequence, including `@extends` (the same text with the same voice, speed and config counts once). Exceeding a limit is a validation error. Each distinct text, voice, speed and config is synthesized once.
 
 All speech is synthesized before rendering starts, so playback stays real-time; the start delay grows with the amount of text. Parsing and `-test` accept `speak` on every platform. Rendering fails with an error if no speech engine is available (Linux without espeak-ng), a voice is not installed or synthesis fails; speech is never replaced by silence. The Go builder uses `preset.Speak("Relax.").Delay(8).Voice("Ava").SpeechSpeed(0.9)`.
 

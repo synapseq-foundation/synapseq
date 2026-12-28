@@ -121,6 +121,16 @@ func (p *Preset) SpeechSpeed(value float64) *Preset {
 	return p
 }
 
+// SpeakConfig sets the post-processing config of the last speak track: a
+// built-in name (none, soft, warm, calm, deep) or one registered with
+// Builder.SpeakConfig. Load reports an unknown name.
+func (p *Preset) SpeakConfig(name string) *Preset {
+	if track := p.speakTrack(); track != nil {
+		track.Speech.Config = t.SpeechConfig{Name: name}
+	}
+	return p
+}
+
 func (p *Preset) speakTrack() *t.Track {
 	if track := p.lastTrack(); track != nil && track.Type == t.TrackSpeak {
 		return track

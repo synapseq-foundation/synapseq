@@ -50,6 +50,15 @@ func run() {
 		Volume:          0.8,                    // (0, 1]     (default 1.0)
 		LeadingSilence:  500 * time.Millisecond, // added before the speech
 		TrailingSilence: time.Second,            // added after the speech
+		PostProcessing: nativespeech.PostProcessing{
+			Warmth:              25,                    // 0 .. 100
+			Softness:            30,                    // 0 .. 100
+			DeEsser:             20,                    // 0 .. 100
+			PitchShiftSemitones: 0.5,                   // preserves duration
+			Compression:         20,                    // 0 .. 100
+			Fade:                500 * time.Millisecond, // fades speech in and out
+			Normalize:           true,                  // peak near -1 dBFS; may change Volume
+		},
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -59,6 +68,9 @@ func run() {
 ```
 
 `PCM.Samples` holds signed 16-bit interleaved samples.
+The zero value of `PostProcessing` leaves the synthesized audio unchanged.
+Enabling post-processing adds CPU and memory use and increases synthesis time;
+pitch shifting has the highest cost.
 
 ## Notes
 
