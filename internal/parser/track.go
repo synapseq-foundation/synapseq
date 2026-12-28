@@ -25,7 +25,7 @@ type ParsedTrackDeclaration struct {
 	WaveformSpan           diag.Span
 	SourceName             string
 	Speech                 t.Speech
-	Clip                   t.ClipSchedule
+	Schedule               t.Schedule
 	EffectType             t.EffectType
 	EffectValue            float64
 	EffectIntensityPercent float64
@@ -300,7 +300,7 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 
 		var scheduleSpan diag.Span
 		if decl.Type == t.TrackClip {
-			span, err := ctx.parseClipSchedule(decl)
+			span, err := ctx.parseSchedule(decl)
 			if err != nil {
 				return nil, err
 			}
@@ -312,18 +312,22 @@ func (ctx *TextParser) ParseTrackDeclaration() (*ParsedTrackDeclaration, error) 
 		}
 
 		// Validate after the tail so out-of-order keywords report the order first.
-		if err := decl.Clip.Validate(); err != nil {
+		if err := decl.Schedule.Validate(); err != nil {
 			return nil, diag.Validation(err.Error()).WithSpan(scheduleSpan).WithCause(err)
 		}
 
 		decl.SourceName = name
 	case t.KeywordSpeak:
 		decl.Type = t.TrackSpeak
-		if err := ctx.parseSpeech(decl); err != nil {
+		scheduleSpan, err := ctx.parseSpeech(decl)
+		if err != nil {
 			return nil, err
 		}
 		if err := ctx.parseSourceTrackTail(decl); err != nil {
 			return nil, err
+		}
+		if err := decl.Schedule.Validate(); err != nil {
+			return nil, diag.Validation(err.Error()).WithSpan(scheduleSpan).WithCause(err)
 		}
 		decl.SourceName = decl.Speech.Key()
 	default:
@@ -426,64 +430,75 @@ func (ctx *TextParser) parseSourceTrackTail(decl *ParsedTrackDeclaration) error 
 	return nil
 }
 
-// parseSpeech parses: "TEXT" [speed N] [voice "NAME"|NAME]
-func (ctx *TextParser) parseSpeech(decl *ParsedTrackDeclaration) error {
+// parseSpeech parses: "TEXT" [delay S] [repeat N] [every S] [speed N] [voice "NAME"|NAME].
+// It returns the schedule span for validation errors.
+func (ctx *TextParser) parseSpeech(decl *ParsedTrackDeclaration) (diag.Span, error) {
 	text, err := ctx.Line.NextQuotedString("speak text")
 	if err != nil {
-		return err
+		return diag.Span{}, err
 	}
+	textSpan, _ := ctx.Line.LastTokenSpan()
 	decl.Speech.Text = text
+	// Report text errors, such as a removed {2s} pause, on the text itself.
+	if err := (t.Speech{Text: text}).Validate(); err != nil {
+		return textSpan, diag.Validation(err.Error()).WithSpan(textSpan).WithCause(err)
+	}
+
+	scheduleSpan, err := ctx.parseSchedule(decl)
+	if err != nil {
+		return scheduleSpan, err
+	}
 
 	if tok, ok := ctx.Line.Peek(); ok && tok == t.KeywordSpeed {
 		ctx.Line.NextToken()
 		if decl.Speech.Speed, err = ctx.Line.NextFloat64Strict(); err != nil {
-			return err
+			return scheduleSpan, err
 		}
 	}
 	if tok, ok := ctx.Line.Peek(); ok && tok == t.KeywordVoice {
 		ctx.Line.NextToken()
 		if decl.Speech.Voice, err = ctx.Line.NextStringValue("voice name"); err != nil {
-			return err
+			return scheduleSpan, err
 		}
 		if decl.Speech.Voice == "" {
 			span, _ := ctx.Line.LastTokenSpan()
-			return diag.Validation("voice name cannot be empty").WithSpan(span).WithHint("omit voice to use the system default voice")
+			return scheduleSpan, diag.Validation("voice name cannot be empty").WithSpan(span).WithHint("omit voice to use the system default voice")
 		}
 		if strings.Contains(decl.Speech.Voice, `\`) {
 			span, _ := ctx.Line.LastTokenSpan()
-			return diag.Validation("voice name cannot contain backslashes").WithSpan(span)
+			return scheduleSpan, diag.Validation("voice name cannot contain backslashes").WithSpan(span)
 		}
 	}
 
 	if err := decl.Speech.Validate(); err != nil {
 		span, _ := ctx.Line.LastTokenSpan()
-		return diag.Validation(err.Error()).WithSpan(span).WithCause(err)
+		return scheduleSpan, diag.Validation(err.Error()).WithSpan(span).WithCause(err)
 	}
-	return nil
+	return scheduleSpan, nil
 }
 
-// parseClipSchedule parses: [delay S] [repeat N] [every S]. It returns the
+// parseSchedule parses: [delay S] [repeat N] [every S]. It returns the
 // span of the schedule's last token for validation errors.
-func (ctx *TextParser) parseClipSchedule(decl *ParsedTrackDeclaration) (diag.Span, error) {
+func (ctx *TextParser) parseSchedule(decl *ParsedTrackDeclaration) (diag.Span, error) {
 	var err error
 	span, _ := ctx.Line.LastTokenSpan()
 	if tok, ok := ctx.Line.Peek(); ok && tok == t.KeywordDelay {
 		ctx.Line.NextToken()
-		if decl.Clip.Delay, err = ctx.Line.NextFloat64Strict(); err != nil {
+		if decl.Schedule.Delay, err = ctx.Line.NextFloat64Strict(); err != nil {
 			return span, err
 		}
 		span, _ = ctx.Line.LastTokenSpan()
 	}
 	if tok, ok := ctx.Line.Peek(); ok && tok == t.KeywordRepeat {
 		ctx.Line.NextToken()
-		if decl.Clip.Repeat, err = ctx.Line.NextIntStrict(); err != nil {
+		if decl.Schedule.Repeat, err = ctx.Line.NextIntStrict(); err != nil {
 			return span, err
 		}
 		span, _ = ctx.Line.LastTokenSpan()
 	}
 	if tok, ok := ctx.Line.Peek(); ok && tok == t.KeywordEvery {
 		ctx.Line.NextToken()
-		if decl.Clip.Every, err = ctx.Line.NextFloat64Strict(); err != nil {
+		if decl.Schedule.Every, err = ctx.Line.NextFloat64Strict(); err != nil {
 			return span, err
 		}
 		span, _ = ctx.Line.LastTokenSpan()

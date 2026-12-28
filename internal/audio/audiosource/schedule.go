@@ -30,7 +30,7 @@ type scheduledAudio struct {
 	silence     int64 // remaining silent frames while waiting
 }
 
-func newScheduledAudio(audio *Audio, schedule t.ClipSchedule, sampleRate int) *scheduledAudio {
+func newScheduledAudio(audio *Audio, schedule t.Schedule, sampleRate int) *scheduledAudio {
 	return &scheduledAudio{
 		audio:       audio,
 		plays:       schedule.Plays(),

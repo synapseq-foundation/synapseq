@@ -5,20 +5,18 @@
 package types
 
 import (
-	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestSpeechQuoteRoundTrip(ts *testing.T) {
-	for _, text := range []string{"", "Relax.", `say "om"`, `back\\slash`, `brace \{x}`, "Inhale. {2s} Exhale.", "Você está aqui"} {
+	for _, text := range []string{"", "Relax.", `say "om"`, `back\slash`, `brace {x}`, "Você está aqui"} {
 		got, err := UnquoteSpeechText(QuoteSpeechText(text))
 		if err != nil || got != text {
 			ts.Fatalf("round trip of %q = %q, %v", text, got, err)
 		}
 	}
-	for _, bad := range []string{`"open`, `"a\nb"`, `"a"b"`, `x`, `"end\"`} {
+	for _, bad := range []string{`"open`, `"a\nb"`, `"a\{b"`, `"a"b"`, `x`, `"end\"`} {
 		if _, err := UnquoteSpeechText(bad); err == nil {
 			ts.Fatalf("UnquoteSpeechText(%q) accepted", bad)
 		}
@@ -59,63 +57,42 @@ func TestSpeakTrackString(ts *testing.T) {
 	}
 }
 
-func TestSpeechParts(ts *testing.T) {
-	tests := []struct {
-		text string
-		want []SpeechPart
-	}{
-		{"Relax.", []SpeechPart{{Text: "Relax."}}},
-		{"Inhale. {2s} Exhale.", []SpeechPart{{Text: "Inhale."}, {Pause: 2 * time.Second}, {Text: "Exhale."}}},
-		{"{1.5s}Start{500ms}{250ms}end{ 1s }", []SpeechPart{{Pause: 1500 * time.Millisecond}, {Text: "Start"}, {Pause: 750 * time.Millisecond}, {Text: "end"}, {Pause: time.Second}}},
-		{`Use \{braces} and \\ slash`, []SpeechPart{{Text: `Use {braces} and \ slash`}}},
-		{"A {50ms} B {60s} C", []SpeechPart{{Text: "A"}, {Pause: 50 * time.Millisecond}, {Text: "B"}, {Pause: time.Minute}, {Text: "C"}}},
-	}
-	for _, tt := range tests {
-		got, err := Speech{Text: tt.text}.Parts()
-		if err != nil || !reflect.DeepEqual(got, tt.want) {
-			ts.Fatalf("Parts(%q) = %+v, %v; want %+v", tt.text, got, err, tt.want)
+func TestSpeechRejectsRemovedPauses(ts *testing.T) {
+	for _, text := range []string{"Inhale. {2s} Exhale.", "A {500ms} B", "{ 1.5s }Start"} {
+		if err := (Speech{Text: text}).Validate(); err == nil || !strings.Contains(err.Error(), "speak pauses such as {2s} were removed") {
+			ts.Fatalf("Validate(%q) error = %v, want migration error", text, err)
 		}
 	}
-
-	bad := map[string]string{
-		"A {2} B":    "invalid pause",
-		"A {abc} B":  "invalid pause",
-		"A {2m} B":   "invalid pause",
-		"A {-1s} B":  "must be between",
-		"A {10ms} B": "must be between",
-		"A {61s} B":  "must be between",
-		"A {2s B":    "unclosed pause",
-		"{2s} {1s}":  "cannot be empty",
-		"   ":        "cannot be empty",
-		`A \n B`:     "invalid escape",
-		"A {NaNs} B": "invalid pause",
-	}
-	for text, want := range bad {
-		if _, err := (Speech{Text: text}).Parts(); err == nil || !strings.Contains(err.Error(), want) {
-			ts.Fatalf("Parts(%q) error = %v, want %q", text, err, want)
+	for _, text := range []string{"Use {braces} freely", "Count {2} breaths", "{"} {
+		if err := (Speech{Text: text}).Validate(); err != nil {
+			ts.Fatalf("Validate(%q) = %v, want plain text", text, err)
 		}
 	}
 }
 
-func TestSpeechShortTextSkipsPauses(ts *testing.T) {
-	if got := (Speech{Text: "Inhale. {2s} Exhale."}).ShortText(); got != "Inhale. Exhale." {
+func TestSpeechShortText(ts *testing.T) {
+	if got := (Speech{Text: "  Inhale.  "}).ShortText(); got != "Inhale." {
 		ts.Fatalf("ShortText() = %q", got)
+	}
+}
+
+func TestSpeakTrackStringWithSchedule(ts *testing.T) {
+	tr := Track{Type: TrackSpeak, Waveform: WaveformSine, Speech: Speech{Text: "Exhale."}, Schedule: Schedule{Delay: 8, Repeat: 2, Every: 4}, Amplitude: AmplitudePercentToRaw(60)}
+	want := `waveform sine speak "Exhale." delay 8 repeat 2 every 4 speed 1.00 amplitude left 60.00 right 60.00`
+	if got := tr.String(); got != want {
+		ts.Fatalf("String() = %q\nwant       %q", got, want)
+	}
+	if err := tr.Validate(); err != nil {
+		ts.Fatal(err)
 	}
 }
 
 func TestSpeechLimits(ts *testing.T) {
 	at := strings.Repeat("á", MaxSpeechChars)
-	if err := (Speech{Text: at + " {10s}"}).Validate(); err != nil {
+	if err := (Speech{Text: at}).Validate(); err != nil {
 		ts.Fatalf("limit must be inclusive and count runes: %v", err)
 	}
 	if err := (Speech{Text: at + "x"}).Validate(); err == nil || !strings.Contains(err.Error(), "1001 characters; the limit is 1000") {
-		ts.Fatalf("error = %v", err)
-	}
-	pauses := "a" + strings.Repeat(" {60s}", 5)
-	if err := (Speech{Text: pauses}).Validate(); err != nil {
-		ts.Fatalf("5 minutes of pauses must pass: %v", err)
-	}
-	if err := (Speech{Text: pauses + " {1s}"}).Validate(); err == nil || !strings.Contains(err.Error(), "pauses add up to 5m1s") {
 		ts.Fatalf("error = %v", err)
 	}
 }
@@ -139,7 +116,7 @@ func TestSpeechBudget(ts *testing.T) {
 		ts.Fatalf("error = %v", err)
 	}
 	var v SpeechBudget
-	_ = v.Add(Speech{Text: "same {1s} words"})
+	_ = v.Add(Speech{Text: "same words"})
 	before := v.chars
 	_ = v.Add(Speech{Text: "same", Voice: "other"})
 	if v.chars != before+4 {

@@ -64,11 +64,11 @@ type track struct {
 	Effect      effect     `json:"effect"`
 	Space       space      `json:"space"`
 	Speech      *speech    `json:"speech,omitempty"`
-	Clip        *clip      `json:"clip,omitempty"`
+	Schedule    *schedule  `json:"schedule,omitempty"`
 	Line        string     `json:"line"`
 }
 
-type clip struct {
+type schedule struct {
 	Delay  float64 `json:"delay"`
 	Repeat int     `json:"repeat"`
 	Every  float64 `json:"every"`
@@ -236,13 +236,13 @@ func convertTrack(index int, src *t.Track) track {
 	if src.Type == t.TrackSpeak {
 		sp = &speech{Text: src.Speech.Text, Voice: src.Speech.Voice, Speed: src.Speech.EffectiveSpeed()}
 	}
-	var cl *clip
-	if src.Type == t.TrackClip {
-		cl = &clip{Delay: src.Clip.Delay, Repeat: src.Clip.Repeat, Every: src.Clip.Every}
+	var sc *schedule
+	if src.Type == t.TrackClip || src.Type == t.TrackSpeak {
+		sc = &schedule{Delay: src.Schedule.Delay, Repeat: src.Schedule.Repeat, Every: src.Schedule.Every}
 	}
 	return track{
 		Speech:    sp,
-		Clip:      cl,
+		Schedule:  sc,
 		Index:     index,
 		Waveform:  src.Waveform.String(),
 		Type:      src.Type.String(),

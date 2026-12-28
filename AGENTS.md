@@ -78,7 +78,7 @@ These rules must be preserved when making changes:
 - Keep source loading in `internal/resource` and external-audio decoding/playback in `internal/audio/audiosource`.
 - `speak` uses native-speech: AVSpeechSynthesizer on macOS, SAPI 5 on Windows, espeak-ng on Linux (loaded at run time; missing library is a render error).
 - `speak` is the exception to lazy loading: `internal/audio/speak` synthesizes every reachable utterance before the first sample so playback stays real-time. Synthesis failures, unsupported platforms, and missing voices are render errors.
-- Speech never transitions: it starts at full level on its period start and stops at the period end (`internal/timeline`).
+- Speech and clips never transition: they start at full level on their period start, follow their `delay`/`repeat`/`every` schedule, restart on every timeline entry, and stop at the period end (`internal/timeline`, `audiosource` scheduled runtime).
 - macOS speech needs the process main thread: `cmd/synapseq` runs inside `nativespeech.Main`. Go programs that render `speak` through `core` must do the same.
 
 ## SynapSeq Agent Skills

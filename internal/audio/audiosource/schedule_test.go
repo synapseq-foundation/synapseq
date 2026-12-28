@@ -67,13 +67,13 @@ func TestScheduledAudioPlaysDelayRepeatEvery(ts *testing.T) {
 	_, _, l := newClipTestAudio(ts)
 	tests := []struct {
 		name     string
-		schedule t.ClipSchedule
+		schedule t.Schedule
 		want     [][2]int
 	}{
-		{"immediate single play", t.ClipSchedule{}, [][2]int{{0, l}}},
-		{"delay", t.ClipSchedule{Delay: 0.5}, [][2]int{{500, 500 + l}}},
-		{"repeat back to back", t.ClipSchedule{Repeat: 1}, [][2]int{{0, 2 * l}}},
-		{"delay repeat every", t.ClipSchedule{Delay: 0.5, Repeat: 2, Every: 0.25}, [][2]int{
+		{"immediate single play", t.Schedule{}, [][2]int{{0, l}}},
+		{"delay", t.Schedule{Delay: 0.5}, [][2]int{{500, 500 + l}}},
+		{"repeat back to back", t.Schedule{Repeat: 1}, [][2]int{{0, 2 * l}}},
+		{"delay repeat every", t.Schedule{Delay: 0.5, Repeat: 2, Every: 0.25}, [][2]int{
 			{500, 500 + l},
 			{750 + l, 750 + 2*l},
 			{1000 + 2*l, 1000 + 3*l},
@@ -99,19 +99,19 @@ func TestScheduledAudioPlaysDelayRepeatEvery(ts *testing.T) {
 	}
 }
 
-func clipPeriod(timeMs int, schedule t.ClipSchedule) t.Period {
+func clipPeriod(timeMs int, schedule t.Schedule) t.Period {
 	var period t.Period
 	period.Time = timeMs
-	track := t.Track{Type: t.TrackClip, SourceName: "bell", Clip: schedule, Amplitude: t.AmplitudePercentToRaw(50)}
+	track := t.Track{Type: t.TrackClip, SourceName: "bell", Schedule: schedule, Amplitude: t.AmplitudePercentToRaw(50)}
 	period.TrackStart[0], period.TrackEnd[0] = track, track
 	return period
 }
 
-func TestRuntimeRestartsClipScheduleOnEveryPeriodStart(ts *testing.T) {
+func TestRuntimeRestartsScheduleOnEveryPeriodStart(ts *testing.T) {
 	_, path, l := newClipTestAudio(ts)
 	periods := []t.Period{
-		clipPeriod(0, t.ClipSchedule{Delay: 0.2}),
-		clipPeriod(2000, t.ClipSchedule{Delay: 0.4}),
+		clipPeriod(0, t.Schedule{Delay: 0.2}),
+		clipPeriod(2000, t.Schedule{Delay: 0.4}),
 	}
 	runtime, err := NewRuntime(periods, map[string]string{"bell": path}, clipTestRate, RuntimeOptions{
 		TrackType:  t.TrackClip,

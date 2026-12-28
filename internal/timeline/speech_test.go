@@ -63,15 +63,23 @@ func TestAdjustPeriods_SpeechNeverTransitions(ts *testing.T) {
 	}
 }
 
-func TestAdjustPeriods_SameSpeechContinues(ts *testing.T) {
+func TestAdjustPeriods_SameSpeechRestartsWithoutRamp(ts *testing.T) {
 	var last, next t.Period
 	last.Time, next.Time = 0, 10_000
-	last.TrackStart[0], last.TrackEnd[0] = speakTrack("a"), speakTrack("a")
-	next.TrackStart[0], next.TrackEnd[0] = speakTrack("a"), speakTrack("a")
+	quiet := speakTrack("a")
+	loud := speakTrack("a")
+	loud.Amplitude = t.AmplitudePercentToRaw(90)
+	loud.Schedule = t.Schedule{Delay: 2}
+	last.TrackStart[0], last.TrackEnd[0] = quiet, quiet
+	next.TrackStart[0], next.TrackEnd[0] = loud, loud
 	if err := AdjustPeriods(&last, &next); err != nil {
 		ts.Fatal(err)
 	}
 	if last.CrossfadeOut[0].Active || next.CrossfadeIn[0].Active {
-		ts.Fatal("continuing speech must not crossfade")
+		ts.Fatal("speech must not crossfade")
+	}
+	// Each entry restarts the speech, so the previous period keeps its own level and schedule.
+	if last.TrackEnd[0] != quiet || next.TrackStart[0] != loud {
+		ts.Fatalf("speech must not interpolate across entries: end %+v start %+v", last.TrackEnd[0], next.TrackStart[0])
 	}
 }

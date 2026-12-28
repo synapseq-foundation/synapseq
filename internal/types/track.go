@@ -99,7 +99,7 @@ type Track struct {
 	// Text-to-speech settings (speak tracks only)
 	Speech Speech
 	// Playback schedule (clip tracks only)
-	Clip ClipSchedule
+	Schedule Schedule
 	// Noise smooth (0-100, for 0-100%)
 	NoiseSmooth float64
 	// Effect configuration
@@ -179,13 +179,16 @@ func (tr *Track) Validate() error {
 		if err := tr.Speech.Validate(); err != nil {
 			return err
 		}
+		if err := tr.Schedule.Validate(); err != nil {
+			return err
+		}
 	case TrackClip:
-		if err := tr.Clip.Validate(); err != nil {
+		if err := tr.Schedule.Validate(); err != nil {
 			return err
 		}
 	}
-	if tr.Type != TrackClip && !tr.Clip.IsZero() {
-		return fmt.Errorf("delay, repeat and every are only supported by %s tracks", KeywordClip)
+	if tr.Type != TrackClip && tr.Type != TrackSpeak && !tr.Schedule.IsZero() {
+		return fmt.Errorf("delay, repeat and every are only supported by %s and %s tracks", KeywordClip, KeywordSpeak)
 	}
 
 	return nil
@@ -245,13 +248,13 @@ func (tr *Track) String() string {
 		}
 		return fmt.Sprintf("%s %s %s %s %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), keyword, tr.SourceName, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 	case TrackClip:
-		source := fmt.Sprintf("%s %s%s", KeywordClip, tr.SourceName, tr.Clip.String())
+		source := fmt.Sprintf("%s %s%s", KeywordClip, tr.SourceName, tr.Schedule.String())
 		if tr.Effect.Type == EffectOff {
 			return fmt.Sprintf("%s %s %s%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), source, tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 		}
 		return fmt.Sprintf("%s %s %s %s %s %.2f %s %.2f%s %s %s %.2f %s %.2f", KeywordWaveform, tr.Waveform.String(), source, KeywordEffect, tr.Effect.Type.String(), tr.Effect.Value, KeywordIntensity, tr.Effect.Intensity.ToPercent(), tr.spaceString(), KeywordAmplitude, KeywordLeft, tr.Amplitude[0].ToPercent(), KeywordRight, tr.Amplitude[1].ToPercent())
 	case TrackSpeak:
-		source := fmt.Sprintf("%s %s %s %s", KeywordSpeak, QuoteSpeechText(tr.Speech.Text), KeywordSpeed, strconv.FormatFloat(tr.Speech.EffectiveSpeed(), 'f', 2, 64))
+		source := fmt.Sprintf("%s %s%s %s %s", KeywordSpeak, QuoteSpeechText(tr.Speech.Text), tr.Schedule.String(), KeywordSpeed, strconv.FormatFloat(tr.Speech.EffectiveSpeed(), 'f', 2, 64))
 		if tr.Speech.Voice != "" {
 			source += fmt.Sprintf(" %s %s", KeywordVoice, QuoteSpeechText(tr.Speech.Voice))
 		}

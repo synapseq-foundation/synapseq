@@ -59,8 +59,9 @@ music-track          = [waveform-prefix] "music" name music-tail ;
 music-tail           = track-end
                      | "effect" music-effect float "intensity" float track-end ;
 
-clip-track           = [waveform-prefix] "clip" name ["delay" float] ["repeat" integer] ["every" float] music-tail ;  (* delay/every 0 through 3600 s; repeat 0 through 1000 *)
-speak-track          = [waveform-prefix] "speak" quoted-string ["speed" float] ["voice" (quoted-string | word)] music-tail ;
+clip-track           = [waveform-prefix] "clip" name schedule music-tail ;
+speak-track          = [waveform-prefix] "speak" quoted-string schedule ["speed" float] ["voice" (quoted-string | word)] music-tail ;
+schedule             = ["delay" float] ["repeat" integer] ["every" float] ;  (* delay/every 0 through 3600 s; repeat 0 through 1000 *)
 
 track-end            = [space-spec] "amplitude" amplitude-value ;
 space-spec           = "space" name "speed" float ;  (* built-in or @space name; speed 0 through 100 *)
@@ -108,7 +109,7 @@ steps                = integer ;
 indent2              = exactly two leading spaces ;
 name                 = validated identifier ;
 integer              = strict base-10 integer ;
-quoted-string        = '"' { char | '\"' | '\\' | '\{' } '"' ;
+quoted-string        = '"' { char | '\"' | '\\' } '"' ;
 speak-pause          = "{" float ("s" | "ms") "}" ;   (inside speak text)
 float                = strict decimal number ;
 signed-float         = float with optional leading "+" or "-" ;
@@ -165,11 +166,24 @@ Between periods of the same track, `space` ramps like `waveform`, following the 
 
 ## Speak
 
-`speak "TEXT" [speed N] [voice NAME] [effect ...] [space ...] amplitude ...` speaks text with the operating system's voice: AVSpeechSynthesizer on macOS, SAPI 5 on Windows, and espeak-ng on Linux (install the `espeak-ng` package; its voices sound synthetic and are named by language, such as `"Portuguese (Brazil)"`, and without `voice` it follows the system locale). Text goes in double quotes and accepts only the `\"`, `\\` and `\{` escapes; it must contain spoken text. A pause marker such as `{2s}`, `{1.5s}` or `{500ms}` inserts exact silence (50 ms to 60 s) between phrases: `speak "Inhale slowly. {4s} Now exhale." amplitude 60`. A pause at the start delays the speech within its period; adjacent pauses add up. Each phrase between pauses is synthesized on its own, so it ends with sentence intonation, and identical phrases are synthesized once. Write `\{` for a literal brace; any other `{` that is not a valid pause is an error. Limits: at most 1,000 spoken characters per `speak` track (pause markers and escapes do not count; accented letters count as one), at most 5 minutes of pauses per track, and at most 10,000 distinct spoken characters per sequence, including `@extends` (a phrase repeated with the same voice and speed counts once). Exceeding a limit is a validation error. `speed` is a multiplier from `0.5` to `2.0` (default `1.0`); macOS cannot speak slower than about `0.56`. `voice` takes a voice ID or name, quoted when it has spaces (`voice "Ava (Premium)"`); without it the system default voice is used. `synapseq -voices-list` lists the installed voices. Effects, space, amplitude and overrides work as on `music`, and `speak` takes no `tone` override.
+`speak "TEXT" [delay S] [repeat N] [every S] [speed N] [voice NAME] [effect ...] [space ...] amplitude ...` speaks text with the operating system's voice: AVSpeechSynthesizer on macOS, SAPI 5 on Windows, and espeak-ng on Linux (install the `espeak-ng` package; its voices sound synthetic and are named by language, such as `"Portuguese (Brazil)"`, and without `voice` it follows the system locale). Text goes in double quotes, accepts only the `\"` and `\\` escapes, and must contain spoken text. `speed` is a multiplier from `0.5` to `2.0` (default `1.0`); macOS cannot speak slower than about `0.56`. `voice` takes a voice ID or name, quoted when it has spaces (`voice "Ava (Premium)"`); without it the system default voice is used. `synapseq -voices-list` lists the installed voices. Effects, space, amplitude and overrides work as on `music`, and `speak` takes no `tone` override.
 
-Speech plays once from the start of the period whose preset holds it, at full level: it never fades in or out. The period before a starting speech does not transition toward it, and a speech stops at the end of its period without fading; other tracks on the same channel crossfade on their own side of the boundary. When consecutive periods hold the same speech (same text, voice and speed), playback continues instead of restarting. Speech longer than its period, pauses included, is cut at the boundary.
+`delay`, `repeat` and `every` schedule the speech exactly as on `clip`: it waits `delay` seconds after its period starts, speaks the text, then speaks it `repeat` more times, waiting `every` seconds of silence after each one. They come right after the text, in that order, with the same ranges. For several phrases at different times, write one `speak` track per phrase:
 
-All speech is synthesized before rendering starts, so playback stays real-time; the start delay grows with the amount of text. Parsing and `-test` accept `speak` on every platform. Rendering fails with an error if no speech engine is available (Linux without espeak-ng), a voice is not installed or synthesis fails; speech is never replaced by silence. The Go builder uses `preset.Speak("Relax.").Voice("Ava").SpeechSpeed(0.9)`.
+```
+relax
+  speak "You are entering a deep state of calm." amplitude 60
+  speak "Inhale slowly." delay 8 amplitude 60
+  speak "Now exhale." delay 12 repeat 3 every 6 amplitude 60
+```
+
+The old inline pause markers such as `{2s}` and `{500ms}` were removed: a text that contains one is a validation error asking you to split it into `speak` tracks with `delay`. Any other `{` is ordinary text.
+
+Speech never plays through a transition: it starts at full level on its period start and stops at the end of its period without fading, cutting the current phrase and skipping the plays left; other tracks on the same channel crossfade on their own side of the boundary. Every timeline entry restarts the schedule, even when consecutive periods hold the same speech.
+
+Limits: at most 1,000 characters per `speak` track (accented letters count as one) and at most 10,000 distinct characters per sequence, including `@extends` (the same text with the same voice and speed counts once). Exceeding a limit is a validation error. Each distinct text, voice and speed is synthesized once.
+
+All speech is synthesized before rendering starts, so playback stays real-time; the start delay grows with the amount of text. Parsing and `-test` accept `speak` on every platform. Rendering fails with an error if no speech engine is available (Linux without espeak-ng), a voice is not installed or synthesis fails; speech is never replaced by silence. The Go builder uses `preset.Speak("Relax.").Delay(8).Voice("Ava").SpeechSpeed(0.9)`.
 
 ## Clip
 

@@ -294,7 +294,10 @@ func TestSpeakCompletion(t *testing.T) {
 		{`  `, nil},
 		{`  speak `, []string{`""`}},
 		{`  speak "Relax `, []string{}},
-		{`  speak "Relax." `, []string{types.KeywordSpeed, types.KeywordVoice, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  speak "Relax." `, []string{types.KeywordDelay, types.KeywordRepeat, types.KeywordEvery, types.KeywordSpeed, types.KeywordVoice, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  speak "Relax." delay `, []string{}},
+		{`  speak "Relax." delay 2 `, []string{types.KeywordRepeat, types.KeywordEvery, types.KeywordSpeed, types.KeywordVoice, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
+		{`  speak "Relax." repeat 1 every 3 `, []string{types.KeywordSpeed, types.KeywordVoice, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
 		{`  speak "Relax." speed 1 `, []string{types.KeywordVoice, types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
 		{`  speak "Relax." voice x `, []string{types.KeywordEffect, types.KeywordSpace, types.KeywordAmplitude}},
 		{`  speak "Relax." amplitude `, []string{types.KeywordLeft}},
@@ -324,25 +327,25 @@ func TestSyntaxDiagnosticsAcceptSpeak(t *testing.T) {
 	}
 }
 
-func TestSemanticTokensHighlightSpeakPauses(t *testing.T) {
-	got := decodeSemanticTokenData(semanticTokenData(`  speak "In. {2s} Out \{x}" amplitude 60`))
+func TestSemanticTokensClassifySpeakSchedule(t *testing.T) {
+	got := decodeSemanticTokenData(semanticTokenData(`  speak "In {x}." delay 2 amplitude 60`))
 	want := []semanticToken{
 		{line: 0, start: 2, length: 5, tokenType: semanticTokenKeyword},
-		{line: 0, start: 8, length: 5, tokenType: semanticTokenString},
-		{line: 0, start: 13, length: 4, tokenType: semanticTokenNumber},
-		{line: 0, start: 17, length: 10, tokenType: semanticTokenString},
-		{line: 0, start: 28, length: 9, tokenType: semanticTokenParameter},
-		{line: 0, start: 38, length: 2, tokenType: semanticTokenNumber},
+		{line: 0, start: 8, length: 9, tokenType: semanticTokenString},
+		{line: 0, start: 18, length: 5, tokenType: semanticTokenParameter},
+		{line: 0, start: 24, length: 1, tokenType: semanticTokenNumber},
+		{line: 0, start: 26, length: 9, tokenType: semanticTokenParameter},
+		{line: 0, start: 36, length: 2, tokenType: semanticTokenNumber},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("semantic tokens = %#v, want %#v", got, want)
 	}
 }
 
-func TestValidateDocumentReportsClipScheduleErrors(t *testing.T) {
+func TestValidateDocumentReportsScheduleErrors(t *testing.T) {
 	text := "@clip bell bell\nalpha\n  clip bell every 2 amplitude 10\n\n00:00:00 alpha\n00:00:05 alpha\n"
 	diagnostics := validateDocument(document{uri: uri.URI("untitled:clip"), text: text})
-	if len(diagnostics) != 1 || !strings.Contains(fmt.Sprint(diagnostics[0].Message), "clip every requires repeat") || diagnostics[0].Range.Start.Line != 2 {
+	if len(diagnostics) != 1 || !strings.Contains(fmt.Sprint(diagnostics[0].Message), "every requires repeat") || diagnostics[0].Range.Start.Line != 2 {
 		t.Fatalf("diagnostics = %#v, want clip every error on line 2", diagnostics)
 	}
 }

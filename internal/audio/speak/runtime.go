@@ -12,9 +12,9 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"math"
 	"runtime"
 	"sort"
+	"strings"
 	"sync"
 
 	nativespeech "github.com/synapseq-foundation/native-speech"
@@ -66,6 +66,7 @@ func NewRuntime(ctx context.Context, periods []t.Period, sampleRate int, synthes
 		TrackType:  t.TrackSpeak,
 		SourceKind: "speak",
 		Scope:      audiosource.BufferScopeChannel,
+		Scheduled:  true,
 		NewAudio: func(paths []string, sampleRate int) (audiosource.SampleAudio, error) {
 			return audiosource.New(paths, sampleRate, audiosource.Options{
 				PlaybackMode: audiosource.PlaybackFinite,
@@ -96,24 +97,16 @@ func Reachable(periods []t.Period) map[string]t.Speech {
 	return utterances
 }
 
-func segmentRequest(speech t.Speech, text string) nativespeech.Request {
-	return nativespeech.Request{Text: text, Voice: speech.Voice, Speed: speech.EffectiveSpeed()}
+func speechRequest(speech t.Speech) nativespeech.Request {
+	return nativespeech.Request{Text: strings.TrimSpace(speech.Text), Voice: speech.Voice, Speed: speech.EffectiveSpeed()}
 }
 
-// synthesizeSegments synthesizes each distinct text segment once, in bounded
+// synthesizeSegments synthesizes each distinct utterance once, in bounded
 // parallel; the first error cancels the rest.
 func synthesizeSegments(ctx context.Context, utterances map[string]t.Speech, synthesize SynthesizeFunc) (map[nativespeech.Request]*nativespeech.PCM, error) {
 	owners := make(map[nativespeech.Request]t.Speech)
 	for _, speech := range utterances {
-		parts, err := speech.Parts()
-		if err != nil {
-			return nil, speechError(speech, err)
-		}
-		for _, part := range parts {
-			if part.Text != "" {
-				owners[segmentRequest(speech, part.Text)] = speech
-			}
-		}
+		owners[speechRequest(speech)] = speech
 	}
 	requests := make([]nativespeech.Request, 0, len(owners))
 	for req := range owners {
@@ -170,39 +163,14 @@ func synthesizeSegments(ctx context.Context, utterances map[string]t.Speech, syn
 	return segments, nil
 }
 
-// assemble joins an utterance's segments and pauses into one stereo WAV.
+// assemble converts an utterance's synthesized audio into one stereo WAV.
 func assemble(speech t.Speech, segments map[nativespeech.Request]*nativespeech.PCM) ([]byte, error) {
-	parts, err := speech.Parts()
+	pcm := segments[speechRequest(speech)]
+	stereo, err := toStereo(pcm)
 	if err != nil {
 		return nil, err
 	}
-	sampleRate := 0
-	for _, part := range parts {
-		if part.Text == "" {
-			continue
-		}
-		pcm := segments[segmentRequest(speech, part.Text)]
-		if sampleRate == 0 {
-			sampleRate = pcm.SampleRate
-		} else if pcm.SampleRate != sampleRate {
-			return nil, fmt.Errorf("engine returned mixed sample rates (%d and %d Hz)", sampleRate, pcm.SampleRate)
-		}
-	}
-
-	var samples []int16
-	for _, part := range parts {
-		if part.Pause > 0 {
-			frames := int(math.Round(part.Pause.Seconds() * float64(sampleRate)))
-			samples = append(samples, make([]int16, frames*stereoChannels)...)
-			continue
-		}
-		stereo, err := toStereo(segments[segmentRequest(speech, part.Text)])
-		if err != nil {
-			return nil, err
-		}
-		samples = append(samples, stereo...)
-	}
-	return encodeWAV(sampleRate, samples)
+	return encodeWAV(pcm.SampleRate, stereo)
 }
 
 func speechError(speech t.Speech, err error) error {

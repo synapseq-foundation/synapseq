@@ -5,6 +5,7 @@
 package lsp
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -132,7 +133,7 @@ func completionFields(prefix string) []string {
 	return fields
 }
 
-// speakCompletions follows: speak "TEXT" [speed N] [voice NAME] ...
+// speakCompletions follows: speak "TEXT" [delay S] [repeat N] [every S] [speed N] [voice NAME] ...
 func speakCompletions(fields []string) ([]string, bool) {
 	start := 0
 	if len(fields) > 2 && fields[0] == t.KeywordWaveform {
@@ -148,28 +149,28 @@ func speakCompletions(fields []string) ([]string, bool) {
 	if _, err := t.UnquoteSpeechText(rest[0]); err != nil {
 		return nil, true
 	}
-	last := rest[len(rest)-1]
-	if last == t.KeywordSpeed || last == t.KeywordVoice {
+	return orderedKeywordCompletions(rest[1:], []string{t.KeywordDelay, t.KeywordRepeat, t.KeywordEvery, t.KeywordSpeed, t.KeywordVoice})
+}
+
+// orderedKeywordCompletions offers the optional keywords that may still follow
+// the last one used, in order, then the source track tail. It offers nothing
+// right after a keyword that takes a value.
+func orderedKeywordCompletions(fields, optional []string) ([]string, bool) {
+	if len(fields) > 0 && slices.Contains(optional, fields[len(fields)-1]) {
 		return nil, true
 	}
-	hasSpeed, hasVoice := false, false
-	for _, field := range rest[1:] {
+	next := optional
+	for _, field := range fields {
+		if i := slices.Index(optional, field); i >= 0 {
+			next = optional[i+1:]
+			continue
+		}
 		switch field {
-		case t.KeywordSpeed:
-			hasSpeed = true
-		case t.KeywordVoice:
-			hasVoice = true
 		case t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude:
 			return nil, false
 		}
 	}
-	values := []string{}
-	if !hasSpeed && !hasVoice {
-		values = append(values, t.KeywordSpeed)
-	}
-	if !hasVoice {
-		values = append(values, t.KeywordVoice)
-	}
+	values := append([]string{}, next...)
 	return append(values, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude), true
 }
 
@@ -186,25 +187,7 @@ func clipCompletions(fields []string, index symbols) ([]string, bool) {
 	if len(rest) == 0 {
 		return index.clips, true
 	}
-	last := rest[len(rest)-1]
-	if last == t.KeywordDelay || last == t.KeywordRepeat || last == t.KeywordEvery {
-		return nil, true
-	}
-	// Schedule keywords come in order: offer only those after the last one used.
-	next := []string{t.KeywordDelay, t.KeywordRepeat, t.KeywordEvery}
-	for _, field := range rest[1:] {
-		switch field {
-		case t.KeywordDelay:
-			next = []string{t.KeywordRepeat, t.KeywordEvery}
-		case t.KeywordRepeat:
-			next = []string{t.KeywordEvery}
-		case t.KeywordEvery:
-			next = []string{}
-		case t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude:
-			return nil, false
-		}
-	}
-	return append(next, t.KeywordEffect, t.KeywordSpace, t.KeywordAmplitude), true
+	return orderedKeywordCompletions(rest[1:], []string{t.KeywordDelay, t.KeywordRepeat, t.KeywordEvery})
 }
 
 // effectCompletions lists the effects accepted by the track source; noise has no doppler.
