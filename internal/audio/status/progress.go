@@ -35,6 +35,8 @@ type Progress struct {
 	paused      bool
 	finished    bool
 	volume      int
+	muteMask    uint32
+	soloMask    uint32
 	frames      int64
 	segments    []timelineSegment
 }
@@ -151,6 +153,20 @@ func (p *Progress) SetVolume(volume int) {
 		return
 	}
 	p.volume = volume
+	if p.out != nil && p.terminal {
+		p.draw(p.frames, false)
+	}
+}
+
+// SetChannelMix redraws the status display with the active channel mute and solo masks.
+func (p *Progress) SetChannelMix(muteMask, soloMask uint32) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.muteMask == muteMask && p.soloMask == soloMask {
+		return
+	}
+	p.muteMask = muteMask
+	p.soloMask = soloMask
 	if p.out != nil && p.terminal {
 		p.draw(p.frames, false)
 	}

@@ -163,6 +163,51 @@ func (p *Playback) Volume() int {
 	return p.volume
 }
 
+// Mute toggles mute for 1-based channel ch (1..16). Out-of-range values are ignored.
+func (p *Playback) Mute(ch int) {
+	p.mu.Lock()
+	closed := p.closed
+	p.mu.Unlock()
+	if closed {
+		return
+	}
+	p.renderer.ToggleMute(ch)
+}
+
+// Solo toggles solo for 1-based channel ch (1..16). Out-of-range values are ignored.
+// Solo follows standard DAW behavior: while any channel is soloed, only soloed
+// channels are audible.
+func (p *Playback) Solo(ch int) {
+	p.mu.Lock()
+	closed := p.closed
+	p.mu.Unlock()
+	if closed {
+		return
+	}
+	p.renderer.ToggleSolo(ch)
+}
+
+// Reset clears all channel mutes and solos, returning all channels to normal.
+func (p *Playback) Reset() {
+	p.mu.Lock()
+	closed := p.closed
+	p.mu.Unlock()
+	if closed {
+		return
+	}
+	p.renderer.ResetChannelMix()
+}
+
+// Muted reports whether 1-based channel ch (1..16) is muted.
+func (p *Playback) Muted(ch int) bool {
+	return p.renderer.Muted(ch)
+}
+
+// Soloed reports whether 1-based channel ch (1..16) is soloed.
+func (p *Playback) Soloed(ch int) bool {
+	return p.renderer.Soloed(ch)
+}
+
 // Paused reports whether playback is paused.
 func (p *Playback) Paused() bool {
 	p.mu.Lock()

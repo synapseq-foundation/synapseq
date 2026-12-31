@@ -41,3 +41,18 @@ func (p *Playback) SetVolume(percent int) {}
 
 // Volume always reports MaxPlaybackVolume in builds without native playback.
 func (p *Playback) Volume() int { return MaxPlaybackVolume }
+
+// Mute does nothing in builds without native playback.
+func (p *Playback) Mute(ch int) {}
+
+// Solo does nothing in builds without native playback.
+func (p *Playback) Solo(ch int) {}
+
+// Reset does nothing in builds without native playback.
+func (p *Playback) Reset() {}
+
+// Muted always reports false in builds without native playback.
+func (p *Playback) Muted(ch int) bool { return false }
+
+// Soloed always reports false in builds without native playback.
+func (p *Playback) Soloed(ch int) bool { return false }

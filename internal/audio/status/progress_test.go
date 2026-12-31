@@ -272,7 +272,7 @@ func TestProgressControlsFooter(tst *testing.T) {
 		width    int
 		hint     string
 	}{
-		{KeyboardControls, 80, "Ctrl+C Stop · Space Pause · −/+ Volume · M Mute"},
+		{KeyboardControls, 80, "Ctrl+C Stop · Space Pause · −/+ Vol · M Mute · ^M/^S <N> · ^R Reset"},
 		{KeyboardControls, 56, "Ctrl+C Stop · Space Pause · −/+ Volume · M Mute"},
 		{StopControl, 80, "Ctrl+C Stop"},
 		{StopControl, 45, "Ctrl+C Stop"},
@@ -332,9 +332,50 @@ func TestProgressFooterShowsSpaceAction(tst *testing.T) {
 	if !strings.Contains(out.String(), "· Space Pause ·") {
 		tst.Fatal(out.String())
 	}
+	if !strings.Contains(out.String(), "^M/^S <N> · ^R Reset") {
+		tst.Fatalf("expected channel hints at width 80: %s", out.String())
+	}
 	out.Reset()
 	p.SetPaused(true)
 	if !strings.Contains(out.String(), "· Space Play ·") || strings.Contains(out.String(), "Space Pause") {
 		tst.Fatal(out.String())
+	}
+}
+
+func TestProgressChannelMixIndicator(tst *testing.T) {
+	var out bytes.Buffer
+	p := NewProgress(ProgressOptions{Out: &out, TotalMs: 3000, TotalFrames: 300, Periods: []t.Period{{PresetName: "alpha"}}, Controls: KeyboardControls})
+	p.terminal = true
+	p.size = func() (int, int) { return 80, 24 }
+	p.Start()
+	if strings.Contains(out.String(), "M:") || strings.Contains(out.String(), "S:") {
+		tst.Fatalf("unexpected channel mix indicator when empty: %s", out.String())
+	}
+
+	out.Reset()
+	// Mute channels 1 and 3, solo channel 2.
+	p.SetChannelMix((1<<0)|(1<<2), 1<<1)
+	if !strings.Contains(out.String(), "│  M:1,3 S:2  │  Volume 100% │") {
+		tst.Fatalf("unexpected channel mix info line: %s", out.String())
+	}
+	out.Reset()
+	p.SetChannelMix((1<<0)|(1<<2), 1<<1)
+	if out.Len() != 0 {
+		tst.Fatal("redrew an unchanged channel mix state")
+	}
+
+	p.SetChannelMix(0, 0)
+	if strings.Contains(out.String(), "M:") || strings.Contains(out.String(), "S:") {
+		tst.Fatalf("channel mix indicator was not cleared: %s", out.String())
+	}
+
+	// Ensure narrow width still fits without overflowing.
+	p.SetChannelMix(0xffff, 0xffff)
+	for _, width := range []int{40, 56, 70, 80} {
+		for _, line := range p.layout(40, 1200, width, 24) {
+			if line.columns > width-1 || utf8.RuneCountInString(line.text) != line.columns {
+				tst.Fatalf("width %d overflow: %q (%d columns)", width, line.text, line.columns)
+			}
+		}
 	}
 }

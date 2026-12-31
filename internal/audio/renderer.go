@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 
 	amb "github.com/synapseq-foundation/synapseq/v4/internal/audio/ambiance"
 	"github.com/synapseq-foundation/synapseq/v4/internal/audio/clip"
@@ -54,6 +55,8 @@ type AudioRenderer struct {
 	progress   *audiostatus.Progress
 	paused     bool
 	volume     int
+	muteMask   atomic.Uint32
+	soloMask   atomic.Uint32
 
 	// Embedding options
 	*AudioRendererOptions
@@ -260,12 +263,88 @@ func (r *AudioRenderer) SetPlaybackVolume(percent int) {
 	}
 }
 
-// attachProgress registers the progress bar that SetPaused and
-// SetPlaybackVolume update, and applies their current state.
+// ToggleMute toggles mute for 1-based channel ch (1..t.NumberOfChannels).
+// Out-of-range channel numbers are ignored. It may be called from any goroutine.
+func (r *AudioRenderer) ToggleMute(ch int) {
+	if !validChannelNumber(ch) {
+		return
+	}
+	muteMask := toggleChannelBit(&r.muteMask, ch)
+	r.notifyChannelMix(muteMask, r.soloMask.Load())
+}
+
+// ToggleSolo toggles solo for 1-based channel ch (1..t.NumberOfChannels).
+// Out-of-range channel numbers are ignored. It may be called from any goroutine.
+func (r *AudioRenderer) ToggleSolo(ch int) {
+	if !validChannelNumber(ch) {
+		return
+	}
+	soloMask := toggleChannelBit(&r.soloMask, ch)
+	r.notifyChannelMix(r.muteMask.Load(), soloMask)
+}
+
+// ResetChannelMix clears all channel mutes and solos.
+// It may be called from any goroutine.
+func (r *AudioRenderer) ResetChannelMix() {
+	r.muteMask.Store(0)
+	r.soloMask.Store(0)
+	r.notifyChannelMix(0, 0)
+}
+
+// Muted reports whether 1-based channel ch is muted.
+// Out-of-range channel numbers return false.
+func (r *AudioRenderer) Muted(ch int) bool {
+	if !validChannelNumber(ch) {
+		return false
+	}
+	return r.muteMask.Load()&(uint32(1)<<(ch-1)) != 0
+}
+
+// Soloed reports whether 1-based channel ch is soloed.
+// Out-of-range channel numbers return false.
+func (r *AudioRenderer) Soloed(ch int) bool {
+	if !validChannelNumber(ch) {
+		return false
+	}
+	return r.soloMask.Load()&(uint32(1)<<(ch-1)) != 0
+}
+
+// ChannelMixState returns the current mute and solo bitmasks (bits 0..15 for channels 1..16).
+func (r *AudioRenderer) ChannelMixState() (muteMask, soloMask uint32) {
+	return r.muteMask.Load(), r.soloMask.Load()
+}
+
+func validChannelNumber(ch int) bool {
+	return ch >= 1 && ch <= t.NumberOfChannels
+}
+
+func toggleChannelBit(mask *atomic.Uint32, ch int) uint32 {
+	bit := uint32(1) << (ch - 1)
+	for {
+		cur := mask.Load()
+		next := cur ^ bit
+		if mask.CompareAndSwap(cur, next) {
+			return next
+		}
+	}
+}
+
+func (r *AudioRenderer) notifyChannelMix(muteMask, soloMask uint32) {
+	r.progressMu.Lock()
+	progress := r.progress
+	r.progressMu.Unlock()
+	if progress != nil {
+		progress.SetChannelMix(muteMask, soloMask)
+	}
+}
+
+// attachProgress registers the progress bar that SetPaused, SetPlaybackVolume,
+// and channel mix controls update, and applies their current state.
 func (r *AudioRenderer) attachProgress(progress *audiostatus.Progress) {
 	r.progressMu.Lock()
 	defer r.progressMu.Unlock()
 	r.progress = progress
 	progress.SetPaused(r.paused)
 	progress.SetVolume(r.volume)
+	progress.SetChannelMix(r.muteMask.Load(), r.soloMask.Load())
 }
