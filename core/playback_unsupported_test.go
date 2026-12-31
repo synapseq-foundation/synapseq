@@ -32,3 +32,13 @@ func TestUnsupportedPlaybackVolume(t *testing.T) {
 		t.Fatalf("got %d, want %d", p.Volume(), MaxPlaybackVolume)
 	}
 }
+
+func TestUnsupportedPlaybackChannelMix(t *testing.T) {
+	var p Playback
+	p.Mute(1)
+	p.Solo(2)
+	p.Reset()
+	if p.Muted(1) || p.Soloed(2) {
+		t.Fatal("unsupported playback reported active mute or solo")
+	}
+}

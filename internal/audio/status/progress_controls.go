@@ -4,6 +4,8 @@
 
 package status
 
+import "unicode/utf8"
+
 // PlaybackControls selects the key hints shown in the progress bar footer.
 type PlaybackControls int
 
@@ -12,7 +14,8 @@ const (
 	NoPlaybackControls PlaybackControls = iota
 	// StopControl shows the Ctrl+C stop hint.
 	StopControl
-	// KeyboardControls shows the Ctrl+C stop, space pause, +/- volume, and m mute hints.
+	// KeyboardControls shows the Ctrl+C stop, space pause, +/- volume, m mute,
+	// and channel mute/solo/reset hints.
 	KeyboardControls
 )
 
@@ -32,4 +35,19 @@ func (c PlaybackControls) hint(paused bool) string {
 	default:
 		return ""
 	}
+}
+
+// hintForWidth picks the richest footer hint that fits inside maxColumns.
+func (c PlaybackControls) hintForWidth(paused bool, maxColumns int) string {
+	if c == KeyboardControls {
+		action := "Pause"
+		if paused {
+			action = "Play"
+		}
+		full := "Ctrl+C Stop · Space " + action + " · −/+ Vol · M Mute · ^M/^S <N> · ^R Reset"
+		if utf8.RuneCountInString(full) <= maxColumns {
+			return full
+		}
+	}
+	return c.hint(paused)
 }

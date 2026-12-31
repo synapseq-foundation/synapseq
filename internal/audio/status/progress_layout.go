@@ -41,7 +41,7 @@ func (p *Progress) layout(percent, elapsed, width, height int) []progressLine {
 	row := func(text string, columns int) progressLine {
 		return progressLine{"  " + p.paint("│", palette.MutedWarm) + " " + text + strings.Repeat(" ", max(0, inner-columns)) + " " + p.paint("│", palette.MutedWarm), 2 + boxWidth}
 	}
-	hint := p.controls.hint(p.paused)
+	hint := p.controls.hintForWidth(p.paused, boxWidth-4)
 	footer := p.labeledBorder("╰", "╯", p.paint(hint, palette.MutedWarm), utf8.RuneCountInString(hint), boxWidth)
 	if height < 9 {
 		name, columns := p.titleLine(elapsed, percent == 100, inner-2)
@@ -89,21 +89,48 @@ func (p *Progress) statusLine(elapsed int, complete bool, width int) string {
 }
 
 // infoLine is the elapsed time on the left and the percentage, plus the volume
-// with keyboard controls, on the right.
+// and any active channel mute/solo state with keyboard controls, on the right.
 func (p *Progress) infoLine(percent, elapsed, width int) string {
 	times := p.clock(elapsed) + " / " + p.clock(p.totalMs)
 	label := fmt.Sprintf("%d%%", percent)
 	volume := fmt.Sprintf("Volume %d%%", p.volume)
 	right := p.paint(label, palette.Terracotta)
 	rightColumns := len(label)
-	if p.controls == KeyboardControls && len(times)+1+len(label)+5+len(volume) <= width {
-		right += p.paint("  │  ", palette.MutedWarm) + p.paint(volume, palette.Terracotta)
-		rightColumns += 5 + len(volume)
+	if p.controls == KeyboardControls {
+		if mix := channelMixLabel(p.muteMask, p.soloMask); mix != "" && len(times)+1+rightColumns+5+len(mix)+5+len(volume) <= width {
+			right += p.paint("  │  ", palette.MutedWarm) + p.paint(mix, palette.Ochre)
+			rightColumns += 5 + len(mix)
+		}
+		if len(times)+1+rightColumns+5+len(volume) <= width {
+			right += p.paint("  │  ", palette.MutedWarm) + p.paint(volume, palette.Terracotta)
+			rightColumns += 5 + len(volume)
+		}
 	}
 	if len(times)+1+rightColumns > width {
 		times = ""
 	}
 	return p.paint(times, palette.MutedWarm) + strings.Repeat(" ", max(0, width-len(times)-rightColumns)) + right
+}
+
+func channelMixLabel(muteMask, soloMask uint32) string {
+	var parts []string
+	if muteMask != 0 {
+		parts = append(parts, "M:"+formatChannelMask(muteMask))
+	}
+	if soloMask != 0 {
+		parts = append(parts, "S:"+formatChannelMask(soloMask))
+	}
+	return strings.Join(parts, " ")
+}
+
+func formatChannelMask(mask uint32) string {
+	var channels []string
+	for ch := range 16 {
+		if mask&(uint32(1)<<ch) != 0 {
+			channels = append(channels, fmt.Sprintf("%d", ch+1))
+		}
+	}
+	return strings.Join(channels, ",")
 }
 
 // titleLine is the preset title, prefixed with "paused · " while paused.

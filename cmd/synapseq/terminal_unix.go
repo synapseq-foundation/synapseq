@@ -16,6 +16,9 @@ func enableKeyInput(fd int) (func() error, error) {
 		return nil, err
 	}
 	keys := *saved
+	// Clear IXON so Ctrl+S reaches playback instead of pausing terminal output,
+	// and clear ICRNL so Ctrl+M / Enter stays 0x0D without newline translation.
+	keys.Iflag &^= unix.IXON | unix.ICRNL
 	keys.Lflag &^= unix.ICANON | unix.ECHO
 	keys.Cc[unix.VMIN] = 1
 	keys.Cc[unix.VTIME] = 0
