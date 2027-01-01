@@ -1,6 +1,5 @@
 For focus, create alpha first and beta second, ending in beta. Alpha is 8 to 13
-Hz; beta is 13 to 30 Hz. Use this 10-minute structure and recalculate timestamps for another
-requested duration:
+Hz; beta is 13 to 30 Hz. Follow this SPSQ layout:
 @samplerate 44100
 @volume 70
 
@@ -13,7 +12,7 @@ beta
   noise white smooth 12 amplitude 7
 
 00:00:00 silence smooth
-00:00:20 alpha smooth
-00:05:00 beta smooth
-00:09:40 beta smooth
-00:10:00 silence
+{{fade-in}} alpha smooth
+{{middle}} beta smooth
+{{fade-out}} beta smooth
+{{end}} silence

@@ -1,6 +1,5 @@
 For sleep, create theta first and delta second, ending in delta. Theta is 4 to 8
-Hz; delta is 0.5 to 4 Hz. Use this 25-minute structure and recalculate timestamps for another
-requested duration:
+Hz; delta is 0.5 to 4 Hz. Follow this SPSQ layout:
 @samplerate 44100
 @volume 70
 
@@ -13,7 +12,7 @@ delta
   noise brown smooth 35 amplitude 10
 
 00:00:00 silence smooth
-00:00:20 theta smooth
-00:12:30 delta smooth
-00:24:40 delta smooth
-00:25:00 silence
+{{fade-in}} theta smooth
+{{middle}} delta smooth
+{{fade-out}} delta smooth
+{{end}} silence

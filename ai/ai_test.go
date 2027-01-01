@@ -2,12 +2,13 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package core
+package ai
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/synapseq-foundation/synapseq/v4/core"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
@@ -23,7 +24,7 @@ func TestAIValidatesGeneratedSPSQ(ts *testing.T) {
 	defer server.Close()
 	ts.Setenv("SYNAPSEQ_AI_API_KEY", "test-key")
 
-	loaded, err := NewAppContext().AI(context.Background(), "make sequence", testAIOptions(server.URL))
+	loaded, err := Generate(context.Background(), core.NewAppContext(), "make sequence", testAIOptions(server.URL))
 	if err != nil {
 		ts.Fatalf("AI error: %v", err)
 	}
@@ -39,7 +40,7 @@ func TestAIRejectsInvalidSPSQ(ts *testing.T) {
 	defer server.Close()
 	ts.Setenv("SYNAPSEQ_AI_API_KEY", "test-key")
 
-	_, err := NewAppContext().AI(context.Background(), "make sequence", testAIOptions(server.URL))
+	_, err := Generate(context.Background(), core.NewAppContext(), "make sequence", testAIOptions(server.URL))
 	if err == nil || !strings.Contains(err.Error(), "AI did not understand the prompt") {
 		ts.Fatalf("unexpected error: %v", err)
 	}
@@ -49,7 +50,7 @@ func TestAIOptionsOverrideEnvironment(ts *testing.T) {
 	ts.Setenv("SYNAPSEQ_AI_MODEL", "environment-model")
 	ts.Setenv("SYNAPSEQ_AI_BASE_URL", "https://environment.invalid")
 
-	options := &AIOptions{Model: "flag-model", BaseURL: "https://flag.invalid"}
+	options := &Options{Model: "flag-model", BaseURL: "https://flag.invalid"}
 	if got := aiModel(options); got != "flag-model" {
 		ts.Fatalf("expected flag model, got %q", got)
 	}
@@ -61,13 +62,13 @@ func TestAIOptionsOverrideEnvironment(ts *testing.T) {
 func TestAIModelDefaultsToSystemForAppleFoundation(ts *testing.T) {
 	ts.Setenv("SYNAPSEQ_AI_MODEL", "")
 	if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
-		if got := aiModel(&AIOptions{Provider: AIProviderAppleFoundation}); got != "system" {
+		if got := aiModel(&Options{Provider: ProviderAppleFoundation}); got != "system" {
 			ts.Fatalf("expected Apple Foundation model %q, got %q", "system", got)
 		}
 		return
 	}
 
-	if got := aiModel(&AIOptions{Provider: AIProviderAppleFoundation}); got != defaultAIModel {
+	if got := aiModel(&Options{Provider: ProviderAppleFoundation}); got != defaultAIModel {
 		ts.Fatalf("expected default AI model %q, got %q", defaultAIModel, got)
 	}
 }
@@ -77,7 +78,7 @@ func TestAIRejectsAppleFoundationOutsideDarwinARM64(ts *testing.T) {
 		ts.Skip("Apple Foundation is supported on this build target")
 	}
 
-	_, err := NewAppContext().AI(context.Background(), "make sequence", &AIOptions{Provider: AIProviderAppleFoundation})
+	_, err := Generate(context.Background(), core.NewAppContext(), "make sequence", &Options{Provider: ProviderAppleFoundation})
 	if err == nil || !strings.Contains(err.Error(), "supported only on macOS with Apple Silicon") {
 		ts.Fatalf("unexpected Apple Foundation error: %v", err)
 	}
@@ -96,17 +97,17 @@ func TestAITemperatureRejectsInvalidValue(ts *testing.T) {
 }
 
 func TestAIRejectsUnsupportedProvider(ts *testing.T) {
-	_, err := NewAppContext().AI(context.Background(), "make sequence", &AIOptions{Provider: "unknown"})
+	_, err := Generate(context.Background(), core.NewAppContext(), "make sequence", &Options{Provider: "unknown"})
 	if err == nil || err.Error() != `unsupported AI provider "unknown"` {
 		ts.Fatalf("unexpected error: %v", err)
 	}
 }
 
 func TestAIProviderDefaultsToDefault(t *testing.T) {
-	if got := aiProvider(&AIOptions{}); got != "default" {
+	if got := aiProvider(&Options{}); got != "default" {
 		t.Fatalf("unexpected default provider: %q", got)
 	}
-	if err := validateAIProvider(AIProviderDefault); err != nil {
+	if err := validateAIProvider(ProviderDefault); err != nil {
 		t.Fatalf("validate default provider: %v", err)
 	}
 }
@@ -136,7 +137,7 @@ func TestAIRepairsInvalidSPSQ(ts *testing.T) {
 	defer server.Close()
 	ts.Setenv("SYNAPSEQ_AI_API_KEY", "test-key")
 
-	loaded, err := NewAppContext().AI(context.Background(), "make sequence", testAIOptions(server.URL))
+	loaded, err := Generate(context.Background(), core.NewAppContext(), "make sequence", testAIOptions(server.URL))
 	if err != nil {
 		ts.Fatalf("AI error: %v", err)
 	}
@@ -170,7 +171,7 @@ func TestAIRepairsInvalidSemantics(ts *testing.T) {
 	defer server.Close()
 	ts.Setenv("SYNAPSEQ_AI_API_KEY", "test-key")
 
-	loaded, err := NewAppContext().AI(context.Background(), "Create a gamma session", testAIOptions(server.URL))
+	loaded, err := Generate(context.Background(), core.NewAppContext(), "Create a gamma session", testAIOptions(server.URL))
 	if err != nil {
 		ts.Fatalf("AI error: %v", err)
 	}
@@ -188,7 +189,7 @@ func TestAIStopsAfterTwoRepairs(ts *testing.T) {
 	defer server.Close()
 	ts.Setenv("SYNAPSEQ_AI_API_KEY", "test-key")
 
-	_, err := NewAppContext().AI(context.Background(), "make sequence", testAIOptions(server.URL))
+	_, err := Generate(context.Background(), core.NewAppContext(), "make sequence", testAIOptions(server.URL))
 	if err == nil || !strings.Contains(err.Error(), "after 2 repair attempts") {
 		ts.Fatalf("unexpected error: %v", err)
 	}
@@ -207,7 +208,7 @@ func TestAIDoesNotRepairAPIErrors(ts *testing.T) {
 	defer server.Close()
 	ts.Setenv("SYNAPSEQ_AI_API_KEY", "test-key")
 
-	_, err := NewAppContext().AI(context.Background(), "make sequence", testAIOptions(server.URL))
+	_, err := Generate(context.Background(), core.NewAppContext(), "make sequence", testAIOptions(server.URL))
 	if err == nil || !strings.Contains(err.Error(), "HTTP 500") {
 		ts.Fatalf("unexpected error: %v", err)
 	}
@@ -221,7 +222,7 @@ func TestAIReportsCancellation(ts *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	_, err := NewAppContext().AI(ctx, "make sequence", testAIOptions("http://127.0.0.1:1"))
+	_, err := Generate(ctx, core.NewAppContext(), "make sequence", testAIOptions("http://127.0.0.1:1"))
 	if err == nil || err.Error() != "AI generation canceled" {
 		ts.Fatalf("unexpected error: %v", err)
 	}
@@ -235,7 +236,7 @@ func TestAIReportsTimeout(ts *testing.T) {
 	ts.Setenv("SYNAPSEQ_AI_API_KEY", "test-key")
 	timeout := 10 * time.Millisecond
 
-	_, err := NewAppContext().AI(context.Background(), "make sequence", &AIOptions{
+	_, err := Generate(context.Background(), core.NewAppContext(), "make sequence", &Options{
 		BaseURL: server.URL,
 		Timeout: timeout,
 	})
@@ -247,14 +248,14 @@ func TestAIReportsTimeout(ts *testing.T) {
 func TestAIRejectsMissingTimeout(ts *testing.T) {
 	ts.Setenv("SYNAPSEQ_AI_API_KEY", "test-key")
 
-	_, err := NewAppContext().AI(context.Background(), "make sequence", &AIOptions{BaseURL: "http://127.0.0.1:1"})
+	_, err := Generate(context.Background(), core.NewAppContext(), "make sequence", &Options{BaseURL: "http://127.0.0.1:1"})
 	if err == nil || err.Error() != "AI timeout must be greater than zero" {
 		ts.Fatalf("unexpected error: %v", err)
 	}
 }
 
-func testAIOptions(baseURL string) *AIOptions {
-	return &AIOptions{
+func testAIOptions(baseURL string) *Options {
+	return &Options{
 		BaseURL:     baseURL,
 		Temperature: 1,
 		Timeout:     time.Minute,

@@ -1,6 +1,5 @@
 For alert or alertness, create beta first and gamma second, ending in gamma. Beta
-is 13 to 30 Hz; gamma is 30 to 45 Hz. Use this 10-minute structure and recalculate timestamps for
-another requested duration:
+is 13 to 30 Hz; gamma is 30 to 45 Hz. Follow this SPSQ layout:
 @samplerate 44100
 @volume 70
 
@@ -13,7 +12,7 @@ gamma
   noise pink smooth 12 amplitude 7
 
 00:00:00 silence smooth
-00:00:20 beta smooth
-00:05:00 gamma smooth
-00:09:40 gamma smooth
-00:10:00 silence
+{{fade-in}} beta smooth
+{{middle}} gamma smooth
+{{fade-out}} gamma smooth
+{{end}} silence

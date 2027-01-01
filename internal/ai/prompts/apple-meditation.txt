@@ -1,0 +1,18 @@
+For meditation, create alpha first and theta second. Stay in theta until the final fade.
+Follow this SPSQ layout:
+@samplerate 44100
+@volume 70
+
+alpha
+  tone 220 binaural 10 amplitude 12
+  noise pink smooth 25 amplitude 8
+
+theta
+  tone 200 binaural 6 amplitude 10
+  noise pink smooth 35 amplitude 8
+
+00:00:00 silence smooth
+{{fade-in}} alpha smooth
+{{middle}} theta smooth
+{{fade-out}} theta smooth
+{{end}} silence

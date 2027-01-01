@@ -2,9 +2,10 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package core
+package ai
 
 import (
+	"github.com/synapseq-foundation/synapseq/v4/core"
 	"strings"
 	"testing"
 )
@@ -27,7 +28,7 @@ func TestResolveAIIntentRecognizesEnglishTerms(t *testing.T) {
 }
 
 func TestValidateAISequenceSemanticsRejectsLowGammaCarrier(t *testing.T) {
-	loaded, err := NewAppContext().LoadContent(`
+	loaded, err := core.NewAppContext().LoadContent(`
 gamma
   tone 40 binaural 40 amplitude 10
 
@@ -45,7 +46,7 @@ gamma
 }
 
 func TestValidateAISequenceSemanticsAcceptsGammaCarrierAndBeat(t *testing.T) {
-	loaded, err := NewAppContext().LoadContent(`
+	loaded, err := core.NewAppContext().LoadContent(`
 gamma
   tone 220 binaural 40 amplitude 10
 
@@ -62,7 +63,7 @@ gamma
 }
 
 func TestValidateAISequenceSemanticsAcceptsSleepProgression(t *testing.T) {
-	loaded, err := NewAppContext().LoadContent(`
+	loaded, err := core.NewAppContext().LoadContent(`
 sleep-entry
   tone 220 binaural 6 amplitude 10
 
@@ -83,7 +84,7 @@ sleep-deep
 }
 
 func TestValidateAISequenceSemanticsRejectsIncompleteFocusProgression(t *testing.T) {
-	loaded, err := NewAppContext().LoadContent(`
+	loaded, err := core.NewAppContext().LoadContent(`
 focus
   tone 220 binaural 10 amplitude 10
 
@@ -101,7 +102,7 @@ focus
 }
 
 func TestValidateAISequenceSemanticsAcceptsAlertProgression(t *testing.T) {
-	loaded, err := NewAppContext().LoadContent(`
+	loaded, err := core.NewAppContext().LoadContent(`
 beta
   tone 220 binaural 20 amplitude 10
 

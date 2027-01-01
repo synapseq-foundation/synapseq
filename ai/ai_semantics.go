@@ -2,10 +2,11 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package core
+package ai
 
 import (
 	"fmt"
+	"github.com/synapseq-foundation/synapseq/v4/core"
 	"strings"
 )
 
@@ -39,7 +40,7 @@ var aiStateRanges = map[aiState]aiRange{
 	aiStateGamma: {minimum: 30, maximum: 45},
 }
 
-func validateAISequenceSemantics(loaded *LoadedContext, prompt string) error {
+func validateAISequenceSemantics(loaded *core.LoadedContext, prompt string) error {
 	if err := validateAIBeatCarriers(loaded); err != nil {
 		return err
 	}
@@ -86,7 +87,7 @@ func aiPromptWords(prompt string) map[string]bool {
 	return words
 }
 
-func validateAIBeatCarriers(loaded *LoadedContext) error {
+func validateAIBeatCarriers(loaded *core.LoadedContext) error {
 	for _, preset := range loaded.Presets() {
 		for _, track := range preset.Tracks {
 			if !isAIBeatTrack(track.Type) {
@@ -104,7 +105,7 @@ func validateAIBeatCarriers(loaded *LoadedContext) error {
 	return nil
 }
 
-func validateAIState(loaded *LoadedContext, target aiState) error {
+func validateAIState(loaded *core.LoadedContext, target aiState) error {
 	if hasAIState(loaded, target) {
 		return nil
 	}
@@ -113,7 +114,7 @@ func validateAIState(loaded *LoadedContext, target aiState) error {
 	return fmt.Errorf("%s intent requires a beat frequency between %.1f and %.1f Hz", target, rangeValue.minimum, rangeValue.maximum)
 }
 
-func validateAIProfile(loaded *LoadedContext, profile string) error {
+func validateAIProfile(loaded *core.LoadedContext, profile string) error {
 	stages := map[string][]aiStage{
 		"sleep":      {{aiStateAlpha, aiStateTheta}, {aiStateDelta}},
 		"meditation": {{aiStateAlpha}, {aiStateTheta}},
@@ -129,7 +130,7 @@ func validateAIProfile(loaded *LoadedContext, profile string) error {
 	return fmt.Errorf("%s profile requires %s progression", profile, aiStageDescription(stages))
 }
 
-func followsAIStages(loaded *LoadedContext, stages []aiStage) bool {
+func followsAIStages(loaded *core.LoadedContext, stages []aiStage) bool {
 	stageIndex := 0
 	for _, entry := range loaded.Timeline() {
 		if entry.PresetName == "silence" {
@@ -144,7 +145,7 @@ func followsAIStages(loaded *LoadedContext, stages []aiStage) bool {
 	return stageIndex == len(stages)
 }
 
-func aiPresetStates(loaded *LoadedContext, name string) []aiState {
+func aiPresetStates(loaded *core.LoadedContext, name string) []aiState {
 	states := []aiState{}
 	for _, preset := range loaded.Presets() {
 		if preset.Name != name {
@@ -163,7 +164,7 @@ func aiPresetStates(loaded *LoadedContext, name string) []aiState {
 	return states
 }
 
-func hasAIState(loaded *LoadedContext, target aiState) bool {
+func hasAIState(loaded *core.LoadedContext, target aiState) bool {
 	for _, preset := range loaded.Presets() {
 		for _, track := range preset.Tracks {
 			if isAIBeatTrack(track.Type) && beatMatchesAIState(track.Resonance, target) {

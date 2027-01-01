@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	synapseq "github.com/synapseq-foundation/synapseq/v4/core"
+	"github.com/synapseq-foundation/synapseq/v4/ai"
 	"github.com/synapseq-foundation/synapseq/v4/internal/cli"
 )
 
@@ -58,12 +58,13 @@ func runAI(ctx context.Context, prompt string, args []string, opts *cli.CLIOptio
 		return err
 	}
 
+	appCtx := newAppContext(outputPath, statusWriter, opts)
 	progress := startAIProgress(statusWriter, opts.Quiet)
 
-	loaded, err := synapseq.NewAppContext().AI(ctx, prompt, &synapseq.AIOptions{
+	loaded, err := ai.Generate(ctx, appCtx, prompt, &ai.Options{
 		Model:       opts.AIModel,
 		BaseURL:     opts.AIBaseURL,
-		Provider:    synapseq.AIProvider(opts.AIProvider),
+		Provider:    ai.Provider(opts.AIProvider),
 		Temperature: temperature,
 		Timeout:     timeout,
 	})

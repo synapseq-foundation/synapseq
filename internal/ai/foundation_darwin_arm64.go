@@ -26,10 +26,10 @@ func newFoundationClient() (foundationClient, error) {
 	return foundationClient{client: client}, nil
 }
 
-func (c foundationClient) generate(ctx context.Context, config Config, prompt string) (string, error) {
+func (c foundationClient) generate(ctx context.Context, config Config, prompt, original string) (string, error) {
 	response, err := c.client.Respond(ctx, fmgo.Request{
 		Prompt:       prompt,
-		Instructions: appleFoundationSystemPromptForRequest(prompt),
+		Instructions: appleFoundationSystemPromptForRequest(original),
 		Model:        fmgo.Model(config.Model),
 	})
 	if err != nil {
