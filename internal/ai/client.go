@@ -93,7 +93,7 @@ func (c *Client) Generate(ctx context.Context, prompt string) (string, error) {
 		return "", fmt.Errorf("AI prompt cannot be empty")
 	}
 
-	return c.generate(ctx, prompt)
+	return c.generate(ctx, prompt, prompt)
 }
 
 func (c *Client) Repair(ctx context.Context, prompt, content string, validationErr error) (string, error) {
@@ -104,12 +104,12 @@ func (c *Client) Repair(ctx context.Context, prompt, content string, validationE
 		validationErr,
 	)
 
-	return c.generate(ctx, repairPrompt)
+	return c.generate(ctx, repairPrompt, prompt)
 }
 
-func (c *Client) generate(ctx context.Context, prompt string) (string, error) {
+func (c *Client) generate(ctx context.Context, prompt, original string) (string, error) {
 	if c.config.Provider == t.AIProviderAppleFoundation {
-		return c.appleFoundation.generate(ctx, c.config, prompt)
+		return c.appleFoundation.generate(ctx, c.config, prompt, original)
 	}
 
 	completionRequest := chatCompletionRequest{

@@ -76,6 +76,13 @@ This is the public API of SynapSeq.
 
 The purpose of `core` is to hide internal package wiring behind a small and stable surface.
 
+### `ai`
+
+The public `ai` package generates SPSQ from a prompt and validates the result
+using the supplied `core.AppContext`. It returns a `core.LoadedContext` that
+retains the caller's render settings. Provider requests and prompt construction
+live in `internal/ai`. The CLI's `-ai` command calls `ai.Generate`.
+
 ### `spsq`
 
 This is a public Go API for constructing `.spsq` sequence text programmatically.
@@ -452,7 +459,7 @@ For new contributors, the fastest way to build context is:
 
 1. `cmd/synapseq/main.go`
 2. `cmd/synapseq/dispatch.go`
-3. `core/context.go`, `core/sequence.go`, `core/generate.go`
+3. `core/context.go`, `core/sequence.go`, `internal/loaded/generate.go`
 4. `internal/sequence/load_text.go` and `internal/sequence/parse_content.go`
 5. `internal/parser/*`
 6. `internal/audio/renderer.go` and `internal/audio/render_cycle.go`

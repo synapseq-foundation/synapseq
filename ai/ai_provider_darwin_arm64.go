@@ -4,7 +4,7 @@
 
 //go:build darwin && arm64
 
-package core
+package ai
 
 func appleFoundationAIModel() string {
 	return "system"

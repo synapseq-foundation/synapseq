@@ -2,12 +2,13 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package core
+package ai
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/synapseq-foundation/synapseq/v4/core"
 	"math"
 	"os"
 	"strings"
@@ -22,11 +23,11 @@ const (
 	aiRepairAttempts = 2
 )
 
-// AI generates and validates an SPSQ sequence from prompt using an
+// Generate generates and validates an SPSQ sequence from prompt using an
 // OpenAI-compatible chat completion API. The API key is read from
 // SYNAPSEQ_AI_API_KEY. The request stops when ctx is canceled or its configured
 // timeout expires.
-func (ac *AppContext) AI(ctx context.Context, prompt string, options *AIOptions) (*LoadedContext, error) {
+func Generate(ctx context.Context, ac *core.AppContext, prompt string, options *Options) (*core.LoadedContext, error) {
 	if ac == nil {
 		return nil, fmt.Errorf("app context is nil")
 	}
@@ -66,10 +67,18 @@ func (ac *AppContext) AI(ctx context.Context, prompt string, options *AIOptions)
 		return nil, aiContextError(ctx, timeout, err)
 	}
 
+	var duration time.Duration
+	if options.Provider == ProviderAppleFoundation {
+		duration = internalai.RequestedDuration(prompt)
+	}
 	for attempt := 0; attempt <= aiRepairAttempts; attempt++ {
 		loaded, validationErr := ac.LoadContent(content)
 		if validationErr == nil {
-			validationErr = validateAISequenceSemantics(loaded, prompt)
+			if duration > 0 && loaded.Duration() != duration {
+				validationErr = fmt.Errorf("timeline duration must be %s, got %s", duration, loaded.Duration())
+			} else {
+				validationErr = validateAISequenceSemantics(loaded, prompt)
+			}
 			if validationErr == nil {
 				return loaded, nil
 			}
@@ -87,7 +96,7 @@ func (ac *AppContext) AI(ctx context.Context, prompt string, options *AIOptions)
 	return nil, fmt.Errorf("AI generation ended unexpectedly")
 }
 
-func aiModel(options *AIOptions) string {
+func aiModel(options *Options) string {
 	if options != nil && strings.TrimSpace(options.Model) != "" {
 		return options.Model
 	}
@@ -103,7 +112,7 @@ func aiModel(options *AIOptions) string {
 	return defaultAIModel
 }
 
-func aiBaseURL(options *AIOptions) string {
+func aiBaseURL(options *Options) string {
 	if options != nil && strings.TrimSpace(options.BaseURL) != "" {
 		return options.BaseURL
 	}
@@ -111,7 +120,7 @@ func aiBaseURL(options *AIOptions) string {
 	return os.Getenv("SYNAPSEQ_AI_BASE_URL")
 }
 
-func aiProvider(options *AIOptions) t.AIProvider {
+func aiProvider(options *Options) t.AIProvider {
 	if options == nil || options.Provider == "" {
 		return t.AIProviderDefault
 	}
@@ -119,11 +128,11 @@ func aiProvider(options *AIOptions) t.AIProvider {
 	return t.AIProvider(options.Provider)
 }
 
-func validateAIProvider(provider AIProvider) error {
-	if provider == AIProviderAppleFoundation {
+func validateAIProvider(provider Provider) error {
+	if provider == ProviderAppleFoundation {
 		return validateAppleFoundationProvider()
 	}
-	if provider == "" || provider == AIProviderDefault {
+	if provider == "" || provider == ProviderDefault {
 		return nil
 	}
 

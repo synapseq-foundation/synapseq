@@ -17,6 +17,6 @@ func newFoundationClient() (foundationClient, error) {
 	return foundationClient{}, fmt.Errorf("AI provider %q is supported only on macOS with Apple Silicon (darwin/arm64)", "apple-foundation")
 }
 
-func (foundationClient) generate(context.Context, Config, string) (string, error) {
+func (foundationClient) generate(context.Context, Config, string, string) (string, error) {
 	return "", fmt.Errorf("AI provider %q is supported only on macOS with Apple Silicon (darwin/arm64)", "apple-foundation")
 }

@@ -4,7 +4,7 @@
 
 //go:build !darwin || !arm64
 
-package core
+package ai
 
 import "fmt"
 
@@ -13,5 +13,5 @@ func appleFoundationAIModel() string {
 }
 
 func validateAppleFoundationProvider() error {
-	return fmt.Errorf("AI provider %q is supported only on macOS with Apple Silicon (darwin/arm64)", AIProviderAppleFoundation)
+	return fmt.Errorf("AI provider %q is supported only on macOS with Apple Silicon (darwin/arm64)", ProviderAppleFoundation)
 }

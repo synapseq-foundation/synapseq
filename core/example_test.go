@@ -5,11 +5,9 @@
 package core_test
 
 import (
-	"context"
 	"fmt"
 	"log"
 	"os"
-	"time"
 
 	synapseq "github.com/synapseq-foundation/synapseq/v4/core"
 )
@@ -58,27 +56,6 @@ alpha
 
 	fmt.Printf("Sequence content loaded successfully\n")
 	// Output: Sequence content loaded successfully
-}
-
-func ExampleAppContext_AI() {
-	// SYNAPSEQ_AI_API_KEY is required by AppContext.AI.
-	if os.Getenv("SYNAPSEQ_AI_API_KEY") == "" {
-		return
-	}
-
-	ctx := synapseq.NewAppContext()
-	loaded, err := ctx.AI(context.Background(), "Generate a 10 minute relaxation sequence", &synapseq.AIOptions{
-		Model:       "local-model",
-		BaseURL:     "http://localhost:1234",
-		Temperature: 1,
-		Timeout:     time.Minute,
-	})
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	// AI validates the response before returning it.
-	fmt.Print(string(loaded.RawContent()))
 }
 
 func ExampleLoadedContext_WAV() {
