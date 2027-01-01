@@ -27,3 +27,6 @@ func NewProcessor(sampleRate int, waveTables [][]int) *Processor {
 	processor.shiftSmoothing = shiftSmoothingCoefficient(sampleRate)
 	return processor
 }
+
+// SetWaveTables supplies the native renderer's per-channel table slots before rendering.
+func (p *Processor) SetWaveTables(tables [][]int) { p.waveTables = tables }

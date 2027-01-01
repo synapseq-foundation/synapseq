@@ -68,7 +68,7 @@ func NewProgress(opts ProgressOptions) *Progress {
 		volume:      100,
 		segments:    buildSegments(opts.Periods, opts.TotalMs),
 	}
-	if file, ok := opts.Out.(*os.File); ok && os.Getenv("TERM") != "dumb" && term.IsTerminal(int(file.Fd())) {
+	if file, ok := opts.Out.(interface{ Fd() uintptr }); ok && os.Getenv("TERM") != "dumb" && term.IsTerminal(int(file.Fd())) {
 		p.terminal = true
 		p.size = func() (int, int) {
 			width, height, err := term.GetSize(int(file.Fd()))
@@ -212,4 +212,14 @@ func (p *Progress) draw(frames int64, complete bool) {
 		p.lastLines = append(p.lastLines, line.columns)
 	}
 	fmt.Fprint(p.out, output.String())
+}
+
+// SetTimeline updates the displayed durations after a live period edit.
+func (p *Progress) SetTimeline(periods []t.Period, totalMs int, totalFrames int64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.periods = periods
+	p.totalMs = totalMs
+	p.totalFrames = totalFrames
+	p.segments = buildSegments(periods, totalMs)
 }

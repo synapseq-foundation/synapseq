@@ -17,6 +17,8 @@ const (
 	// KeyboardControls shows the Ctrl+C stop, space pause, +/- volume, m mute,
 	// and channel mute/solo/reset hints.
 	KeyboardControls
+	// EditorControls adds the native track editor shortcut.
+	EditorControls
 )
 
 // hint returns the footer text for the controls in the current playback state,
@@ -26,12 +28,16 @@ func (c PlaybackControls) hint(paused bool) string {
 	switch c {
 	case StopControl:
 		return "Ctrl+C Stop"
-	case KeyboardControls:
+	case KeyboardControls, EditorControls:
 		action := "Pause"
 		if paused {
 			action = "Play"
 		}
-		return "Ctrl+C Stop · Space " + action + " · −/+ Volume · M Mute"
+		hint := "Ctrl+C Stop · Space " + action + " · −/+ Volume · M Mute"
+		if c == EditorControls {
+			hint += " · E Edit"
+		}
+		return hint
 	default:
 		return ""
 	}
@@ -39,15 +45,21 @@ func (c PlaybackControls) hint(paused bool) string {
 
 // hintForWidth picks the richest footer hint that fits inside maxColumns.
 func (c PlaybackControls) hintForWidth(paused bool, maxColumns int) string {
-	if c == KeyboardControls {
+	if c == KeyboardControls || c == EditorControls {
 		action := "Pause"
 		if paused {
 			action = "Play"
 		}
 		full := "Ctrl+C Stop · Space " + action + " · −/+ Vol · M Mute · ^M/^S <N> · ^R Reset"
+		if c == EditorControls {
+			full += " · E Edit"
+		}
 		if utf8.RuneCountInString(full) <= maxColumns {
 			return full
 		}
+	}
+	if c == EditorControls && utf8.RuneCountInString(c.hint(paused)) > maxColumns {
+		return "Ctrl+C Stop · E Edit"
 	}
 	return c.hint(paused)
 }

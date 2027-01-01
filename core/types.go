@@ -8,7 +8,7 @@ import (
 	"io"
 	"time"
 
-	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
+	"github.com/synapseq-foundation/synapseq/v4/internal/loaded"
 )
 
 // AIProvider selects the compatibility behavior for an AI service.
@@ -52,52 +52,19 @@ type AIOptions struct {
 }
 
 // LoadedContext holds a loaded sequence and execution settings.
-type LoadedContext struct {
-	appCtx   *AppContext
-	sequence *t.Sequence
-}
+type LoadedContext = loaded.Context
 
 // Preset holds a preset, including its name and tracks.
-type Preset struct {
-	Name   string
-	Tracks []Track
-}
+type Preset = loaded.Preset
 
-// Track holds a track, including its
-// index, type, line, amplitude, carrier, resonance, waveform,
-// source name, noise smooth, effect, and spatial movement.
-type Track struct {
-	Index       int
-	Waveform    string
-	Type        string
-	Carrier     float64
-	Resonance   float64
-	Amplitude   [2]float64
-	SourceName  string
-	NoiseSmooth float64
-	Effect      Effect
-	Space       Space
-	Line        string
-}
+// Track holds a track in a loaded preset.
+type Track = loaded.Track
 
-// Effect holds an effect, including its type, value, and intensity.
-type Effect struct {
-	Type      string
-	Value     float64
-	Intensity float64
-}
+// Effect holds a track effect.
+type Effect = loaded.Effect
 
-// Space holds the optional spatial movement of a track: its path name and speed.
-type Space struct {
-	Name  string
-	Speed float64
-}
+// Space holds a track's spatial movement.
+type Space = loaded.Space
 
-// TimelineEntry holds a timeline entry for a preset, including its time, preset name, transition, steps, and line.
-type TimelineEntry struct {
-	Timestamp  string
-	PresetName string
-	Transition string
-	Steps      int
-	Line       string
-}
+// TimelineEntry holds an entry in the loaded sequence timeline.
+type TimelineEntry = loaded.TimelineEntry

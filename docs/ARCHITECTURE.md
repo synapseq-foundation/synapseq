@@ -392,11 +392,32 @@ This package should remain thin. It wraps process invocation and streaming, not 
 
 ## Native Playback
 
-`LoadedContext.Play(ctx)` in `core` plays a sequence in real time through Oto (`github.com/ebitengine/oto/v3`). It pipes `Stream()` into an Oto player, so rendering advances only as the audio device consumes samples. It is compiled only with the `playable` build tag (`core/play.go`); other builds use a stub that returns an error (`core/play_unsupported.go`).
+The public `realtime` package owns the native Oto device and playback lifecycle.
+`realtime.Play(ctx, loaded)` waits for playback, and `realtime.StartPlayback(ctx, loaded)`
+returns a session for pause, volume, channel mute/solo and track editing.
+`core` loads sequences and exposes offline rendering. Both packages use the same
+validated sequence and renderer factory through `internal/loaded`.
 
-`LoadedContext.StartPlayback(ctx)` returns a `*Playback` with `Pause`, `Resume`, `Paused`, and `Wait`; `Play` is `StartPlayback` followed by `Wait`. Pausing pauses the Oto player, so the pipe blocks rendering and the progress bar and verbose output freeze. `AudioRenderer.SetPaused` marks the progress bar `paused`. `Playback.SetVolume(percent)` sets the Oto player volume from 0 to `MaxPlaybackVolume` (100) on top of the sequence `@volume`, which it never changes; every playback starts at 100, the change is heard immediately, and `AudioRenderer.SetPlaybackVolume` shows it in the progress bar. `AppContext.WithPlaybackControls(keys)` adds the key hints to its bottom border; the CLI sets it for every `-play`, with the Ctrl+C stop hint for ffplay and native playback, and the space and +/- volume hints only for native playback with a terminal on stdin. The CLI changes the volume in steps of 10 with `+` or `=` and `-`. `m` mutes: the CLI (`playbackKeyHandler` in `cmd/synapseq/play.go`) saves the volume and sets it to 0, then restores it on the next `m`; `+`/`-` while muted step from the saved volume and unmute. Mute has no `core` API. The footer reads `Ctrl+C Stop · Space Pause · −/+ Volume · M Mute`, with `Space Play` while paused; the volume percentage is shown in the info row above it. With room for it (at least 40 columns and 9 rows), the box shows a status row (`RENDERING`, `PLAYING`, `PAUSED`, then `DONE`, `STOPPED`, or `FAILED`) with the current preset transition, a preset timeline (one colored segment per run of the same preset, with labels, boundary ticks, times, and a cursor), and an info row with elapsed/total time, percentage, and volume; smaller terminals fall back to the compact three-row box or a single line. When stdin is a terminal, the CLI reads the space key in cbreak mode (`cmd/synapseq/playback_keys.go`, `terminal_*.go`): no line buffering or echo, while Ctrl+C still raises an interrupt that cancels playback.
+Oto consumes PCM through a pipe, which applies backpressure to the render loop.
+On native playback, the renderer publishes the active track controls for each
+block and applies session overrides before calculating oscillator and effect
+increments. The editor stores deviations from the sequence's numeric curves
+and retains them while compatible tracks continue on the same channel. Reset,
+track replacement and automatic crossfades clear the corresponding deviations.
+Scheduling changes affect upcoming plays without restarting a source in progress.
+Speech tempo uses overlap-add on the synthesized PCM to preserve pitch.
 
-The Makefile sets `PLAYABLE=true` by default. `make build PLAYABLE=false` produces a binary whose `-play` uses ffplay through `external`. The CLI checks `info.NativePlayback` to choose the playback path, the `-doctor` playback check, and help text. Oto needs no cgo on macOS, Windows, or Linux; on Linux it needs PulseAudio/PipeWire or `libasound.so.2` at runtime.
+The track editor exposes custom waveform points and spatial path coordinates
+when the corresponding shape is stable. Edited shapes are private to the
+channel and playback session. The period editor exposes duration, transition
+steps and intermediate points of custom curves. Curve edits belong to the
+current period. The waveform, path and transition definitions remain shared
+and immutable.
+
+The CLI opens the editor with `E` when the native player has an interactive
+terminal. The existing key reader drives the modal editor while the playback
+goroutine keeps rendering. Builds with `PLAYABLE=false` continue dispatching
+`-play` to ffplay and do not capture editor input.
 
 ## Public API Surface
 

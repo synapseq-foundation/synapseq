@@ -2,19 +2,19 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package core
+package loaded
 
 import (
 	"fmt"
 	"io"
 
 	"github.com/synapseq-foundation/synapseq/v4/internal/audio"
-	audiostatus "github.com/synapseq-foundation/synapseq/v4/internal/audio/status"
+
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
 )
 
-// generate generates the audio renderer based on the loaded sequence
-func (lc *LoadedContext) generate() (*audio.AudioRenderer, error) {
+// NewRenderer builds an independent renderer from the loaded sequence.
+func NewRenderer(lc *Context) (*audio.AudioRenderer, error) {
 	sequence, err := lc.renderableSequence()
 	if err != nil {
 		return nil, err
@@ -28,8 +28,8 @@ func (lc *LoadedContext) generate() (*audio.AudioRenderer, error) {
 	return renderer, nil
 }
 
-func (lc *LoadedContext) renderableSequence() (*t.Sequence, error) {
-	if lc.sequence == nil {
+func (lc *Context) renderableSequence() (*t.Sequence, error) {
+	if lc == nil || lc.sequence == nil {
 		return nil, fmt.Errorf("sequence is nil")
 	}
 	if lc.sequence.Options == nil {
@@ -39,17 +39,17 @@ func (lc *LoadedContext) renderableSequence() (*t.Sequence, error) {
 	return lc.sequence, nil
 }
 
-func (lc *LoadedContext) buildAudioRendererOptions(sequence *t.Sequence) *audio.AudioRendererOptions {
+func (lc *Context) buildAudioRendererOptions(sequence *t.Sequence) *audio.AudioRendererOptions {
 	return &audio.AudioRendererOptions{
 		SampleRate:       sequence.Options.SampleRate,
 		Volume:           sequence.Options.Volume,
 		Ambiance:         sequence.Options.Ambiance,
 		Music:            sequence.Options.Music,
 		Clip:             sequence.Options.Clip,
-		StatusOutput:     lc.appCtx.statusOutput,
-		Colors:           lc.appCtx.statusColors,
-		Progress:         lc.appCtx.statusProgress,
-		PlaybackControls: lc.appCtx.playbackControls(),
+		StatusOutput:     lc.options.Output,
+		Colors:           lc.options.Colors,
+		Progress:         lc.options.Progress,
+		PlaybackControls: lc.options.Controls,
 		Waveforms:        sequence.Waveforms,
 		Transitions:      sequence.Transitions,
 		Spaces:           sequence.Spaces,
@@ -57,12 +57,12 @@ func (lc *LoadedContext) buildAudioRendererOptions(sequence *t.Sequence) *audio.
 }
 
 // WAV generates the WAV file from the loaded sequence.
-func (lc *LoadedContext) WAV(outputFile string) error {
+func (lc *Context) WAV(outputFile string) error {
 	if outputFile == "" {
 		return fmt.Errorf("output file cannot be empty")
 	}
 
-	renderer, err := lc.generate()
+	renderer, err := NewRenderer(lc)
 	if err != nil {
 		return err
 	}
@@ -75,8 +75,8 @@ func (lc *LoadedContext) WAV(outputFile string) error {
 }
 
 // Stream generates the raw audio stream from the loaded sequence.
-func (lc *LoadedContext) Stream(data io.Writer) error {
-	renderer, err := lc.generate()
+func (lc *Context) Stream(data io.Writer) error {
+	renderer, err := NewRenderer(lc)
 	if err != nil {
 		return err
 	}
@@ -87,16 +87,4 @@ func (lc *LoadedContext) Stream(data io.Writer) error {
 	}
 
 	return nil
-}
-
-// playbackControls maps the AppContext playback key hints to the progress bar.
-func (ac *AppContext) playbackControls() audiostatus.PlaybackControls {
-	switch {
-	case !ac.playbackKeys.enabled:
-		return audiostatus.NoPlaybackControls
-	case ac.playbackKeys.keys:
-		return audiostatus.KeyboardControls
-	default:
-		return audiostatus.StopControl
-	}
 }
