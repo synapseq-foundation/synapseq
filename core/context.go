@@ -6,6 +6,9 @@ package core
 
 import (
 	"io"
+
+	audiostatus "github.com/synapseq-foundation/synapseq/v4/internal/audio/status"
+	"github.com/synapseq-foundation/synapseq/v4/internal/loaded"
 )
 
 // NewAppContext creates a new AppContext instance.
@@ -59,4 +62,25 @@ func (ac *AppContext) WithPlaybackControls(keys bool) *AppContext {
 	newCtx := *ac
 	newCtx.playbackKeys = playbackKeys{enabled: true, keys: keys}
 	return &newCtx
+}
+
+func (ac *AppContext) renderStatus() loaded.StatusOptions {
+	return loaded.StatusOptions{
+		Output:   ac.statusOutput,
+		Colors:   ac.statusColors,
+		Progress: ac.statusProgress,
+		Controls: ac.playbackControls(),
+	}
+}
+
+// playbackControls maps the AppContext playback key hints to the progress bar.
+func (ac *AppContext) playbackControls() audiostatus.PlaybackControls {
+	switch {
+	case !ac.playbackKeys.enabled:
+		return audiostatus.NoPlaybackControls
+	case ac.playbackKeys.keys:
+		return audiostatus.KeyboardControls
+	default:
+		return audiostatus.StopControl
+	}
 }

@@ -6,6 +6,7 @@ package audio
 
 import (
 	"fmt"
+	"slices"
 
 	audiostatus "github.com/synapseq-foundation/synapseq/v4/internal/audio/status"
 	t "github.com/synapseq-foundation/synapseq/v4/internal/types"
@@ -39,7 +40,7 @@ func newRenderRuntime(renderer *AudioRenderer, consume func(samples []int) error
 				Colors:      renderer.Colors,
 				TotalMs:     durationMs(renderer.periods),
 				TotalFrames: runtime.totalFrames,
-				Periods:     renderer.periods,
+				Periods:     slices.Clone(renderer.periods),
 				Controls:    renderer.PlaybackControls,
 			})
 			renderer.attachProgress(runtime.progress)
@@ -60,9 +61,12 @@ func (rr *renderRuntime) run() (err error) {
 		defer rr.status.FinalStatus()
 	}
 
-	for rr.framesWritten < rr.totalFrames {
+	for {
 		currentTimeMs := rr.currentTimeMs()
 		rr.advancePeriod(currentTimeMs)
+		if rr.framesWritten >= rr.totalFrames {
+			break
+		}
 		if err := rr.syncAndPrepare(currentTimeMs); err != nil {
 			return err
 		}
@@ -91,11 +95,22 @@ func (rr *renderRuntime) currentTimeMs() int {
 }
 
 func (rr *renderRuntime) advancePeriod(currentTimeMs int) {
+	if edits := rr.renderer.trackEdits; edits != nil {
+		var changed bool
+		rr.periodIdx, changed = edits.advancePeriod(rr.periodIdx, currentTimeMs)
+		if changed {
+			rr.totalFrames = rr.renderer.plan.totalFrames
+			if rr.progress != nil {
+				rr.progress.SetTimeline(slices.Clone(rr.renderer.periods), durationMs(rr.renderer.periods), rr.totalFrames)
+			}
+		}
+		return
+	}
 	rr.periodIdx = rr.renderer.plan.periodIndexAt(currentTimeMs, rr.periodIdx)
 }
 
 func (rr *renderRuntime) syncAndPrepare(currentTimeMs int) error {
-	cue := rr.renderer.plan.cue(rr.periodIdx, currentTimeMs)
+	cue := rr.renderer.plan.cueWithEdits(rr.periodIdx, currentTimeMs, rr.renderer.trackEdits)
 	rr.renderer.applyCueSignalState(cue)
 	rr.renderer.syncEngine.Sync(rr.renderer.channels[:], cue)
 	if rr.renderer.ambianceState != nil {
@@ -105,6 +120,11 @@ func (rr *renderRuntime) syncAndPrepare(currentTimeMs int) error {
 	if rr.renderer.musicState != nil {
 		rr.renderer.musicState.CollectActiveIndices(rr.renderer.channels[:])
 		rr.renderer.musicState.PrepareBuffers(t.BufferSize)
+	}
+	if rr.renderer.trackEdits != nil {
+		period := rr.renderer.plan.periods[rr.periodIdx]
+		rr.renderer.speakState.UpdateLiveSchedules(rr.renderer.channels[:], period)
+		rr.renderer.clipState.UpdateLiveSchedules(rr.renderer.channels[:], period)
 	}
 	if rr.renderer.speakState != nil {
 		rr.renderer.speakState.CollectActiveIndices(rr.renderer.channels[:])

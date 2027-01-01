@@ -89,47 +89,8 @@ Output methods:
 
 # Native Playback
 
-LoadedContext.Play renders the sequence and plays it in real time through Oto
-(github.com/ebitengine/oto/v3). It blocks until playback ends, rendering fails,
-or ctx is canceled.
-
-LoadedContext.StartPlayback(ctx) starts the same playback and
-returns a *Playback without waiting. Playback.Pause and Playback.Resume pause
-and continue without a gap; while paused, rendering and status output stop.
-Playback.Paused reports the state, Playback.Wait returns the result, and
-canceling ctx stops playback.
-
-Playback.SetVolume(percent) sets the playback volume from 0 (mute) to
-MaxPlaybackVolume (100), clamping other values, and Playback.Volume reports it.
-Every playback starts at MaxPlaybackVolume. The playback volume multiplies the
-sequence's own @volume, which it never changes, so it can only lower what the
-listener hears; it takes effect immediately, also while paused.
-
-Playback.Mute(ch) and Playback.Solo(ch) toggle mute and solo for a 1-based
-channel number (1..16), ignoring out-of-range values, and Playback.Reset clears
-all mutes and solos. Playback.Muted(ch) and Playback.Soloed(ch) report the
-current state of a channel. Solo follows standard DAW behavior: while any
-channel is soloed, only soloed channels are audible. Silenced channels keep
-advancing their phase, effects, and external audio cursors so unmuting or
-unsoloing resumes in sync. Changes take effect immediately on the next mixed
-buffer.
-
-AppContext.WithPlaybackControls(keys) shows the playback key hints in the
-progress bar: Ctrl+C to stop and, when keys is true, space to pause and resume,
-+/- to change the volume, m to mute global playback volume, Ctrl+M+<N> to
-toggle channel mute, Ctrl+S+<N> to toggle channel solo (N=1..16), and Ctrl+R
-to reset all channel mutes and solos, along with the current playback volume
-and active M:/S: channel indicators. The caller reads the keys and calls Pause,
-Resume, SetVolume, Mute, Solo, and Reset; global mute is up to the caller, for
-example setting the volume to 0 and restoring it later.
-
-Native playback is compiled only with the "playable" build
-tag (go build -tags=playable); other builds return an error from Play and
-StartPlayback, and leave Playback control methods as no-ops (Muted and Soloed
-return false). The audio device is opened once per process, so a process can
-play at only one sample rate. On Linux and BSD, a PulseAudio-compatible server
-(PulseAudio or PipeWire) or libasound.so.2 must be available at runtime; no cgo
-is required.
+Use package github.com/synapseq-foundation/synapseq/v4/realtime to play a
+LoadedContext through Oto and control playback while it runs.
 
 # AI Generation
 

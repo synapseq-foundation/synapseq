@@ -96,19 +96,39 @@ func (rp renderPlan) periodIndexAt(currentTimeMs int, currentPeriodIdx int) int 
 }
 
 func (rp renderPlan) cue(periodIdx int, currentTimeMs int) audiosync.Cue {
+	return rp.cueWithEdits(periodIdx, currentTimeMs, nil)
+}
+
+func (rp renderPlan) cueWithEdits(periodIdx int, currentTimeMs int, edits *TrackEdits) audiosync.Cue {
 	window := rp.windows[periodIdx]
 	period := rp.periods[periodIdx]
-	alpha := tl.StepAlphaWithPoints(rp.interpolationProgress(window, currentTimeMs), period.Transition, rp.transitions[period.TransitionName], period.Steps)
+	steps, points := period.Steps, rp.transitions[period.TransitionName]
+	if edits != nil {
+		steps, points = edits.periodCurve(periodIdx)
+	}
+	alpha := tl.StepAlphaWithPoints(rp.interpolationProgress(window, currentTimeMs), period.Transition, points, steps)
 	cue := audiosync.Cue{
 		PeriodIndex: window.PeriodIndex,
 		Channels:    [t.NumberOfChannels]audiosync.ChannelCue{},
 	}
 
-	for index := 0; index < t.NumberOfChannels; index++ {
-		if !rp.active[periodIdx][index] {
+	var states [t.NumberOfChannels]planChannelState
+	if edits != nil {
+		for index, active := range rp.active[periodIdx] {
+			if active {
+				states[index] = rp.trackStateAt(window, period, index, alpha, currentTimeMs)
+			}
+		}
+		edits.apply(periodIdx, &states)
+	}
+	for index, active := range rp.active[periodIdx] {
+		if !active {
 			continue
 		}
-		state := rp.trackStateAt(window, period, index, alpha, currentTimeMs)
+		state := states[index]
+		if edits == nil {
+			state = rp.trackStateAt(window, period, index, alpha, currentTimeMs)
+		}
 		signal := compileSignalState(planTrackState{
 			track:      state.track,
 			sampleRate: rp.sampleRate,
@@ -234,6 +254,8 @@ func interpolateTrack(start, end t.Track, alpha float64) t.Track {
 		NoiseSmooth: lerpFloat64(start.NoiseSmooth, end.NoiseSmooth, alpha),
 		Waveform:    start.Waveform,
 		SourceName:  start.SourceName,
+		Speech:      start.Speech,
+		Schedule:    start.Schedule,
 		Effect: t.Effect{
 			Type:      start.Effect.Type,
 			Value:     lerpFloat64(start.Effect.Value, end.Effect.Value, alpha),

@@ -4,11 +4,13 @@
 
 //go:build playable
 
-package core
+package realtime
 
 import (
 	"context"
 	"fmt"
+	"github.com/synapseq-foundation/synapseq/v4/core"
+	"github.com/synapseq-foundation/synapseq/v4/internal/loaded"
 	"io"
 	"sync"
 	"time"
@@ -60,6 +62,7 @@ func audioContext(sampleRate int) (*oto.Context, error) {
 // Playback is a native playback started by StartPlayback.
 type Playback struct {
 	renderer  *audio.AudioRenderer
+	edits     *audio.TrackEdits
 	player    *oto.Player
 	pipe      *io.PipeReader
 	renderErr chan error
@@ -77,7 +80,7 @@ type Playback struct {
 // playback; call Wait for the result.
 //
 // Native playback is available only in builds with the "playable" tag.
-func (lc *LoadedContext) StartPlayback(ctx context.Context) (*Playback, error) {
+func StartPlayback(ctx context.Context, lc *core.LoadedContext) (*Playback, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -85,6 +88,9 @@ func (lc *LoadedContext) StartPlayback(ctx context.Context) (*Playback, error) {
 		return nil, err
 	}
 
+	if lc == nil {
+		return nil, fmt.Errorf("loaded sequence is nil")
+	}
 	sampleRate := lc.SampleRate()
 	if sampleRate <= 0 {
 		return nil, fmt.Errorf("invalid sample rate: %d", sampleRate)
@@ -95,16 +101,17 @@ func (lc *LoadedContext) StartPlayback(ctx context.Context) (*Playback, error) {
 		return nil, err
 	}
 
-	renderer, err := lc.generate()
+	renderer, err := loaded.NewRenderer(lc)
 	if err != nil {
 		return nil, err
 	}
 
 	// The pipe gives backpressure: rendering only advances as the device consumes audio.
 	pr, pw := io.Pipe()
-	p := &Playback{renderer: renderer, pipe: pr, renderErr: make(chan error, 1), done: make(chan struct{}), volume: MaxPlaybackVolume}
+	p := &Playback{renderer: renderer, edits: renderer.EnableTrackEdits(), pipe: pr, renderErr: make(chan error, 1), done: make(chan struct{}), volume: MaxPlaybackVolume}
 	go func() {
 		err := renderer.RenderRaw(pw)
+		p.edits.Close()
 		pw.CloseWithError(err)
 		p.renderErr <- err
 	}()
@@ -274,4 +281,77 @@ func playbackResult(renderErr error, player *oto.Player, audioCtx *oto.Context) 
 		return fmt.Errorf("audio device failed: %w", err)
 	}
 	return nil
+}
+
+// Tracks returns an independent snapshot of the active channels. It returns
+// no tracks before the first rendered block or after rendering completes.
+func (p *Playback) Tracks() []Track {
+	if p == nil || p.edits == nil {
+		return nil
+	}
+	return p.trackSnapshots(p.edits)
+}
+
+// SetTrackParameter sets the effective value now. The resulting offset follows
+// the track through compatible periods until reset or a crossfade.
+func (p *Playback) SetTrackParameter(ref TrackRef, param TrackParameter, value float64) error {
+	if p == nil || ref.session != p || p.edits == nil {
+		return ErrTrackUnavailable
+	}
+	return p.edits.Set(ref.period, ref.channel, audio.TrackParameter(param), value)
+}
+
+// ResetTrackParameter clears the live offset for this parameter.
+func (p *Playback) ResetTrackParameter(ref TrackRef, param TrackParameter) error {
+	if p == nil || ref.session != p || p.edits == nil {
+		return ErrTrackUnavailable
+	}
+	return p.edits.Reset(ref.period, ref.channel, audio.TrackParameter(param))
+}
+
+// CurrentPeriod reports the active period, including pending duration changes.
+func (p *Playback) CurrentPeriod() (Period, bool) {
+	if p == nil || p.edits == nil {
+		return Period{}, false
+	}
+	index, duration, ok := p.edits.PeriodDuration()
+	steps, maximum, points := p.edits.PeriodCurve(index)
+	return Period{Index: index, Duration: time.Duration(duration) * time.Millisecond, Steps: steps, MaxSteps: maximum, CurvePoints: points}, ok
+}
+
+// StepPeriodDuration changes the period duration by one minute. Step is -1 or 1.
+func (p *Playback) StepPeriodDuration(index, step int) error {
+	if p == nil || p.edits == nil {
+		return ErrTrackUnavailable
+	}
+	return p.edits.StepPeriodDuration(index, step)
+}
+
+// StepPeriodCurve adjusts the step count (-1) or a custom curve point.
+func (p *Playback) StepPeriodCurve(index, point, step int) error {
+	if p == nil || p.edits == nil {
+		return ErrTrackUnavailable
+	}
+	return p.edits.StepPeriodCurve(index, point, step)
+}
+
+// TrackShape reports editable points for the selected track.
+func (p *Playback) TrackShape(ref TrackRef) (TrackShape, error) {
+	if p == nil || ref.session != p || p.edits == nil {
+		return TrackShape{}, ErrTrackUnavailable
+	}
+	shape, err := p.edits.Shape(ref.period, ref.channel)
+	result := TrackShape{Waveform: shape.Waveform}
+	for _, point := range shape.Space {
+		result.Path = append(result.Path, [3]float64{point.X, point.Y, point.Z})
+	}
+	return result, err
+}
+
+// StepTrackShape adjusts one point. Axis -1 selects waveform and 0..2 select X/Y/Z.
+func (p *Playback) StepTrackShape(ref TrackRef, point, axis, step int) error {
+	if p == nil || ref.session != p || p.edits == nil {
+		return ErrTrackUnavailable
+	}
+	return p.edits.StepShape(ref.period, ref.channel, point, axis, step)
 }

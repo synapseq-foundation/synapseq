@@ -55,33 +55,36 @@ type RuntimeOptions struct {
 }
 
 type Runtime struct {
-	audio        SampleAudio
-	newAudio     NewAudioFunc
-	paths        []string
-	sampleRate   int
-	sourceKind   string
-	trackType    t.TrackType
-	scope        BufferScope
-	samplesByIdx [][]int
-	samplesByCh  [t.NumberOfChannels][]int
-	activeIdx    []int
-	activeMask   []bool
-	activeCh     []int
-	activeChMask [t.NumberOfChannels]bool
-	channelIdx   [t.NumberOfChannels]int
-	channelAudio [t.NumberOfChannels]SampleAudio
-	dopplerAudio [t.NumberOfChannels]SampleAudio
-	dopplerBuf   [t.NumberOfChannels][]int
-	dopplerHead  [t.NumberOfChannels]int
-	dopplerCount [t.NumberOfChannels]int
-	dopplerPos   [t.NumberOfChannels]float64
-	dopplerPrev  [t.NumberOfChannels][stereoChannels]int
-	dopplerReady [t.NumberOfChannels]bool
-	dopplerMask  [t.NumberOfChannels]bool
-	periodStart  [][]int
-	schedules    [][]t.Schedule
-	channelEntry [t.NumberOfChannels]int
-	err          error
+	audio         SampleAudio
+	newAudio      NewAudioFunc
+	paths         []string
+	sampleRate    int
+	sourceKind    string
+	trackType     t.TrackType
+	scope         BufferScope
+	samplesByIdx  [][]int
+	samplesByCh   [t.NumberOfChannels][]int
+	activeIdx     []int
+	activeMask    []bool
+	activeCh      []int
+	activeChMask  [t.NumberOfChannels]bool
+	channelIdx    [t.NumberOfChannels]int
+	channelAudio  [t.NumberOfChannels]SampleAudio
+	dopplerAudio  [t.NumberOfChannels]SampleAudio
+	dopplerBuf    [t.NumberOfChannels][]int
+	dopplerHead   [t.NumberOfChannels]int
+	dopplerCount  [t.NumberOfChannels]int
+	dopplerPos    [t.NumberOfChannels]float64
+	dopplerPrev   [t.NumberOfChannels][stereoChannels]int
+	dopplerReady  [t.NumberOfChannels]bool
+	dopplerMask   [t.NumberOfChannels]bool
+	periodStart   [][]int
+	schedules     [][]t.Schedule
+	channelEntry  [t.NumberOfChannels]int
+	liveTracks    [t.NumberOfChannels]t.Track
+	originalSpeed [t.NumberOfChannels]float64
+	liveSchedule  bool
+	err           error
 }
 
 func NewRuntime(periods []t.Period, sources map[string]string, sampleRate int, opts RuntimeOptions) (*Runtime, error) {
@@ -322,6 +325,31 @@ func (ar *Runtime) UpdateChannelIndex(ch int, periodIdx int, trackType t.TrackTy
 		ar.closeChannelAudio(ch)
 	}
 	ar.channelIdx[ch] = nextIdx
+}
+
+// UpdateLiveSchedules keeps the current decoder and applies controls to the
+// active schedule. The reference speed is the speed of the synthesized PCM.
+func (ar *Runtime) UpdateLiveSchedules(channels []t.Channel, period t.Period) {
+	if ar == nil || ar.schedules == nil {
+		return
+	}
+	ar.liveSchedule = true
+	for index, channel := range channels {
+		ar.liveTracks[index] = channel.Track
+		ar.originalSpeed[index] = period.TrackStart[index].Speech.EffectiveSpeed()
+		if audio, ok := ar.channelAudio[index].(*scheduledAudio); ok {
+			ar.configureSchedule(index, audio)
+		}
+	}
+}
+
+func (ar *Runtime) configureSchedule(ch int, audio *scheduledAudio) {
+	track := ar.liveTracks[ch]
+	speed := 1.0
+	if track.Type == t.TrackSpeak {
+		speed = track.Speech.EffectiveSpeed() / ar.originalSpeed[ch]
+	}
+	audio.configure(track.Schedule, speed)
 }
 
 func (ar *Runtime) CollectActiveIndices(channels []t.Channel) {
@@ -696,7 +724,11 @@ func (ar *Runtime) scheduleChannelAudio(ch int, audio SampleAudio) SampleAudio {
 	if !ok || ar.channelEntry[ch] < 0 {
 		return audio
 	}
-	return newScheduledAudio(finite, ar.schedules[ar.channelEntry[ch]][ch], ar.sampleRate)
+	scheduled := newScheduledAudio(finite, ar.schedules[ar.channelEntry[ch]][ch], ar.sampleRate)
+	if ar.liveSchedule {
+		ar.configureSchedule(ch, scheduled)
+	}
+	return scheduled
 }
 
 func (ar *Runtime) closeChannelAudio(ch int) {

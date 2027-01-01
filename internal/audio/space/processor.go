@@ -268,3 +268,8 @@ func (morph Morph) wetAndSpeed() (float64, float64) {
 		return morph.Alpha, morph.End.Speed
 	}
 }
+
+// SetLivePath installs a validated, session-local path on the render thread.
+func (p *Processor) SetLivePath(name t.SpaceName, points []t.SpacePoint) {
+	p.registry.paths[name] = newPath(points)
+}

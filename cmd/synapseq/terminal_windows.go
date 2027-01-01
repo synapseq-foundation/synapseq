@@ -20,3 +20,25 @@ func enableKeyInput(fd int) (func() error, error) {
 	}
 	return func() error { return windows.SetConsoleMode(handle, saved) }, nil
 }
+
+func enableEditorTerminal(inputFD, outputFD int) (func(), error) {
+	input, output := windows.Handle(inputFD), windows.Handle(outputFD)
+	var inputMode, outputMode uint32
+	if err := windows.GetConsoleMode(input, &inputMode); err != nil {
+		return nil, err
+	}
+	if err := windows.GetConsoleMode(output, &outputMode); err != nil {
+		return nil, err
+	}
+	if err := windows.SetConsoleMode(output, outputMode|windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING); err != nil {
+		return nil, err
+	}
+	if err := windows.SetConsoleMode(input, inputMode|windows.ENABLE_VIRTUAL_TERMINAL_INPUT); err != nil {
+		_ = windows.SetConsoleMode(output, outputMode)
+		return nil, err
+	}
+	return func() {
+		_ = windows.SetConsoleMode(input, inputMode)
+		_ = windows.SetConsoleMode(output, outputMode)
+	}, nil
+}

@@ -5,7 +5,13 @@
 package audiosource
 
 import (
+	"math"
+	"os"
 	"path/filepath"
+	"slices"
+
+	"github.com/gopxl/beep/v2"
+	bwav "github.com/gopxl/beep/v2/wav"
 	"testing"
 
 	r "github.com/synapseq-foundation/synapseq/v4/internal/resource"
@@ -142,5 +148,75 @@ func TestRuntimeRestartsScheduleOnEveryPeriodStart(ts *testing.T) {
 	}
 	if err := runtime.Err(); err != nil {
 		ts.Fatal(err)
+	}
+}
+
+func TestLiveScheduleResumesCompletedTrack(ts *testing.T) {
+	audio, _, length := newClipTestAudio(ts)
+	scheduled := newScheduledAudio(audio, t.Schedule{Delay: 1}, clipTestRate)
+	defer scheduled.Close()
+
+	if got := soundRanges(readScheduled(ts, scheduled, 200, 77)); len(got) != 0 {
+		ts.Fatal("source played during delay")
+	}
+	scheduled.configure(t.Schedule{Delay: .3}, 1)
+	if got := soundRanges(readScheduled(ts, scheduled, length+200, 77)); !slices.Equal(got, [][2]int{{100, 100 + length}}) {
+		ts.Fatalf("editing delay did not preserve elapsed time: %v", got)
+	}
+
+	scheduled.configure(t.Schedule{Repeat: 1, Every: .25}, 1)
+	if got := soundRanges(readScheduled(ts, scheduled, length+200, 77)); !slices.Equal(got, [][2]int{{150, 150 + length}}) {
+		ts.Fatalf("increasing repeat did not resume playback at the new interval: %v", got)
+	}
+}
+
+func TestLiveSpeechSpeedPreservesPitch(ts *testing.T) {
+	const rate, frequency = 8000, 200
+	path := filepath.Join(ts.TempDir(), "speech.wav")
+	file, err := os.Create(path)
+	if err != nil {
+		ts.Fatal(err)
+	}
+	format := beep.Format{SampleRate: rate, NumChannels: 2, Precision: 2}
+	buffer := beep.NewBuffer(format)
+	frame := 0
+	buffer.Append(beep.StreamerFunc(func(out [][2]float64) (int, bool) {
+		n := min(len(out), rate-frame)
+		for i := range n {
+			sample := .25 * math.Sin(2*math.Pi*frequency*float64(frame)/rate)
+			out[i] = [2]float64{sample, sample}
+			frame++
+		}
+		return n, frame < rate
+	}))
+	if err := bwav.Encode(file, buffer.Streamer(0, buffer.Len()), format); err != nil {
+		ts.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		ts.Fatal(err)
+	}
+	audio, err := New([]string{path}, rate, Options{PlaybackMode: PlaybackFinite, LoadFile: r.GetClipFile})
+	if err != nil {
+		ts.Fatal(err)
+	}
+	scheduled := newScheduledAudio(audio, t.Schedule{}, rate)
+	defer scheduled.Close()
+	readScheduled(ts, scheduled, rate/4, 80)
+	scheduled.configure(t.Schedule{}, 2)
+	out := readScheduled(ts, scheduled, rate/2, 80)
+
+	// Starting a quarter second in leaves 3000 output frames at 2x.
+	// Measure pitch well away from the speed change and the source end.
+	var crossings int
+	for i := 400; i < 2400; i++ {
+		if out[2*(i-1)] <= 0 && out[2*i] > 0 {
+			crossings++
+		}
+	}
+	if crossings < 48 || crossings > 52 {
+		ts.Fatalf("expected 50 rising zero crossings at unchanged pitch, got %d", crossings)
+	}
+	if out[2*2705] == 0 || len(soundRanges(out[2*3050:])) != 0 {
+		ts.Fatal("speed edit restarted playback or did not shorten the remaining duration")
 	}
 }

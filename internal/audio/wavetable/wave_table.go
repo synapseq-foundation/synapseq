@@ -138,3 +138,6 @@ func compileCustom(points []float64) []int {
 	}
 	return table
 }
+
+// CompilePoints compiles already validated normalized points.
+func CompilePoints(points []float64) []int { return compileCustom(points) }

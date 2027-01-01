@@ -18,7 +18,7 @@ The following utilities are supported:
 
   - ffplay – real-time playback of SynapSeq-generated audio; the CLI uses it
     only in builds without the "playable" tag, which otherwise play natively
-    through core's LoadedContext.Play
+    through realtime.Play
   - ffmpeg – MP3 encoding (CBR 320kbps) from streamed PCM input
 
 Custom paths may be provided when constructing FFplay or FFmpeg.

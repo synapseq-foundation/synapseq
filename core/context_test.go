@@ -6,6 +6,7 @@ package core
 
 import (
 	"bytes"
+	loadedseq "github.com/synapseq-foundation/synapseq/v4/internal/loaded"
 	"testing"
 )
 
@@ -24,8 +25,8 @@ func TestStatusModes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := loaded.buildAudioRendererOptions(loaded.sequence)
-	if !options.Progress || !options.Colors || options.StatusOutput != &out {
+	options := loadedseq.Status(loaded)
+	if !options.Progress || !options.Colors || options.Output != &out {
 		t.Fatal("options not propagated")
 	}
 }

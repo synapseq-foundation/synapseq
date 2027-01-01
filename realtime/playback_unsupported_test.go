@@ -4,23 +4,24 @@
 
 //go:build !playable
 
-package core
+package realtime
 
 import (
 	"context"
 	"errors"
+	"github.com/synapseq-foundation/synapseq/v4/core"
 	"testing"
 )
 
 func TestPlayUnsupportedWithoutPlayableTag(t *testing.T) {
-	loaded, err := NewAppContext().LoadContent("alpha\n  tone 100 binaural 1 amplitude 1\n00:00:00 alpha\n00:00:01 alpha\n")
+	loaded, err := core.NewAppContext().LoadContent("alpha\n  tone 100 binaural 1 amplitude 1\n00:00:00 alpha\n00:00:01 alpha\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loaded.StartPlayback(context.Background()); !errors.Is(err, errPlaybackUnsupported) {
+	if _, err := StartPlayback(context.Background(), loaded); !errors.Is(err, errPlaybackUnsupported) {
 		t.Fatalf("StartPlayback: expected unsupported playback error, got %v", err)
 	}
-	if err := loaded.Play(context.Background()); !errors.Is(err, errPlaybackUnsupported) {
+	if err := Play(context.Background(), loaded); !errors.Is(err, errPlaybackUnsupported) {
 		t.Fatalf("expected unsupported playback error, got %v", err)
 	}
 }

@@ -12,7 +12,10 @@ import (
 	"time"
 
 	synapseq "github.com/synapseq-foundation/synapseq/v4/core"
+	"github.com/synapseq-foundation/synapseq/v4/internal/audio/status"
 	"github.com/synapseq-foundation/synapseq/v4/internal/diag"
+	"github.com/synapseq-foundation/synapseq/v4/internal/loaded"
+	"github.com/synapseq-foundation/synapseq/v4/realtime"
 )
 
 // playbackVolumeStep is the playback volume change for each + or - key press.
@@ -61,14 +64,41 @@ func playNative(loadedCtx *synapseq.LoadedContext) error {
 		defer keys.Close()
 	}
 
-	playback, err := loadedCtx.StartPlayback(ctx)
+	var screen *playbackScreen
+	options := loaded.Status(loadedCtx)
+	if options.Controls != status.NoPlaybackControls {
+		options.Controls = status.StopControl
+		if keys != nil {
+			options.Controls = status.KeyboardControls
+		}
+	}
+	// Local playback reports on stderr and -get on stdout. Use the same
+	// terminal and writer for both the progress display and the editor.
+	output := os.Stderr
+	if statusFile, ok := options.Output.(*os.File); ok && isTerminalInput(statusFile) {
+		output = statusFile
+	}
+	if keys != nil && os.Getenv("TERM") != "dumb" && isTerminalInput(output) {
+		if restore, err := enableEditorTerminal(int(os.Stdin.Fd()), int(output.Fd())); err == nil {
+			defer restore()
+			screen = &playbackScreen{file: output, progress: options.Progress}
+			defer screen.close()
+			if options.Output == output {
+				options.Output = screen
+			}
+			if options.Controls == status.KeyboardControls {
+				options.Controls = status.EditorControls
+			}
+		}
+	}
+
+	playback, err := realtime.StartPlayback(ctx, loaded.WithStatus(loadedCtx, options))
 	if err == nil {
 		if keys != nil {
-			handler := newPlaybackKeyHandler(playback)
-			defer handler.Close()
-			go keys.Run(handler.handle)
+			err = runPlaybackControls(ctx, keys, playback, screen)
+		} else {
+			err = playback.Wait()
 		}
-		err = playback.Wait()
 	}
 
 	if err != nil {

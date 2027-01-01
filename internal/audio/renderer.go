@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -33,22 +34,25 @@ const (
 
 // AudioRenderer handle audio generation
 type AudioRenderer struct {
-	channels        [t.NumberOfChannels]t.Channel
-	signals         [t.NumberOfChannels]channelSignalState
-	activeChannels  [t.NumberOfChannels]int
-	activeCount     int
-	hasChannelPlan  bool
-	plan            renderPlan
-	periods         []t.Period
-	waveTables      [][]int
-	noiseGenerator  *NoiseGenerator
-	syncEngine      *audiosync.Engine
-	effectProcessor *efx.Processor
-	spaceProcessor  *space.Processor
-	ambianceState   *amb.Runtime
-	musicState      *mus.Runtime
-	speakState      *speak.Runtime
-	clipState       *clip.Runtime
+	channels         [t.NumberOfChannels]t.Channel
+	signals          [t.NumberOfChannels]channelSignalState
+	activeChannels   [t.NumberOfChannels]int
+	activeCount      int
+	hasChannelPlan   bool
+	plan             renderPlan
+	trackEdits       *TrackEdits
+	periods          []t.Period
+	waveTables       [][]int
+	noiseGenerator   *NoiseGenerator
+	syncEngine       *audiosync.Engine
+	effectProcessor  *efx.Processor
+	spaceProcessor   *space.Processor
+	waveDefinitions  []t.WaveformDefinition
+	spaceDefinitions []t.SpaceDefinition
+	ambianceState    *amb.Runtime
+	musicState       *mus.Runtime
+	speakState       *speak.Runtime
+	clipState        *clip.Runtime
 
 	// Real-time playback state shown by the progress bar; set from other goroutines.
 	progressMu sync.Mutex
@@ -150,6 +154,8 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 		plan:                 compileRenderPlanWithWaveformsAndTransitions(p, ar.SampleRate, waveforms, ar.Transitions),
 		periods:              p,
 		waveTables:           waveforms.Tables,
+		waveDefinitions:      ar.Waveforms,
+		spaceDefinitions:     ar.Spaces,
 		noiseGenerator:       NewNoiseGenerator(),
 		ambianceState:        ambianceState,
 		musicState:           musicState,
@@ -183,6 +189,25 @@ func NewAudioRenderer(p []t.Period, ar *AudioRendererOptions) (*AudioRenderer, e
 	renderer.syncEngine.ResetSpace = renderer.spaceProcessor.Reset
 
 	return renderer, nil
+}
+
+// EnableTrackEdits attaches a live editor before rendering starts.
+func (r *AudioRenderer) EnableTrackEdits() *TrackEdits {
+	r.periods = slices.Clone(r.periods)
+	r.plan.periods = r.periods
+	r.waveTables = append(r.waveTables, make([][]int, t.NumberOfChannels)...)
+	r.effectProcessor.SetWaveTables(r.waveTables)
+	r.trackEdits = &TrackEdits{
+		plan: &r.plan, renderer: r, waveSlot: len(r.waveTables) - t.NumberOfChannels,
+		wavePoints: make(map[t.WaveformName][]float64), spacePoints: make(map[t.SpaceName][]t.SpacePoint),
+	}
+	for _, definition := range r.waveDefinitions {
+		r.trackEdits.wavePoints[definition.Name] = definition.Points
+	}
+	for _, definition := range append(t.BuiltinSpaceDefinitions(), r.spaceDefinitions...) {
+		r.trackEdits.spacePoints[definition.Name] = definition.Points
+	}
+	return r.trackEdits
 }
 
 func validateRendererWaveforms(periods []t.Period, registry *wt.Registry) error {

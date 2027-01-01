@@ -157,20 +157,10 @@ func (tr *Track) Validate() error {
 	default:
 		return fmt.Errorf("unsupported tone modifier type: %T (use a modifier value)", modifier)
 	}
-	// Track-type specific validation
+	if err := tr.ValidateToneFrequencies(); err != nil {
+		return err
+	}
 	switch tr.Type {
-	case TrackPureTone:
-		if tr.Resonance != 0 {
-			return fmt.Errorf("tone does not use beat/resonance (use binaural/monaural/isochronic). Received: %.2f", tr.Resonance)
-		}
-	case TrackBinauralBeat, TrackMonauralBeat:
-		if tr.Resonance >= 2*tr.Carrier {
-			return fmt.Errorf("binaural beat and monaural beat must be < 2*carrier (carrier - beat/2 must be > 0). Received beat: %.2f, carrier: %.2f", tr.Resonance, tr.Carrier)
-		}
-	case TrackHarmonicBox:
-		if _, _, lowest, _ := HarmonicBoxFrequencies(tr.Carrier, tr.Resonance); lowest <= 0 {
-			return fmt.Errorf("box beat must be < 0.4*carrier (carrier - 2.5*beat must be > 0). Received beat: %.2f, carrier: %.2f", tr.Resonance, tr.Carrier)
-		}
 	case TrackWhiteNoise, TrackPinkNoise, TrackBrownNoise:
 		if tr.NoiseSmooth < 0 || tr.NoiseSmooth > 100 {
 			return fmt.Errorf("noise smooth must be between 0 and 100. Received: %.2f", tr.NoiseSmooth)
@@ -191,6 +181,25 @@ func (tr *Track) Validate() error {
 		return fmt.Errorf("delay, repeat and every are only supported by %s and %s tracks", KeywordClip, KeywordSpeak)
 	}
 
+	return nil
+}
+
+// ValidateToneFrequencies checks the constraints shared by a tone’s oscillators.
+func (tr Track) ValidateToneFrequencies() error {
+	switch tr.Type {
+	case TrackPureTone:
+		if tr.Resonance != 0 {
+			return fmt.Errorf("tone does not use beat/resonance (use binaural/monaural/isochronic). Received: %.2f", tr.Resonance)
+		}
+	case TrackBinauralBeat, TrackMonauralBeat:
+		if tr.Resonance >= 2*tr.Carrier {
+			return fmt.Errorf("binaural beat and monaural beat must be < 2*carrier (carrier - beat/2 must be > 0). Received beat: %.2f, carrier: %.2f", tr.Resonance, tr.Carrier)
+		}
+	case TrackHarmonicBox:
+		if _, _, lowest, _ := HarmonicBoxFrequencies(tr.Carrier, tr.Resonance); lowest <= 0 {
+			return fmt.Errorf("box beat must be < 0.4*carrier (carrier - 2.5*beat must be > 0). Received beat: %.2f, carrier: %.2f", tr.Resonance, tr.Carrier)
+		}
+	}
 	return nil
 }
 
